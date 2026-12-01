@@ -19,7 +19,7 @@ const customSlashRuntime=require('../custom-commands/custom-slash-runtime.cjs');
 const reactionRolesService=require('../reaction-roles/reaction-roles.service.cjs');
 const fmt=n=>new Intl.NumberFormat().format(Math.max(0,n||0));
 const currencyText=(guildId,economy,amount)=>{const tier=subscriptionManager.getGuildPlanPolicy(guildId).tier;const symbol=tier==='free'?'₵':String(economy?.currencySymbol||'₵').slice(0,8);const name=String(economy?.currency||'Web Fluid').trim()||'Web Fluid';return symbol+fmt(amount)+' '+name;};
-const workCooldownMs=(tier,economy)=>tier==='premium'?12*60*60*1000:tier==='pro'?Math.max(1,Math.min(168,Number(economy?.workCooldownHours)||24))*60*60*1000:24*60*60*1000;
+const workCooldownMs=(tier,economy)=>subscriptionManager.getEconomyWorkCooldownMs(tier,economy?.workCooldownHours);
 const workCooldownReply=(last,cooldown)=>'⏳ You have already worked. You can work again <t:'+Math.ceil((last+cooldown)/1000)+':R>.';
 const isAdmin=i=>!!i.member?.permissions?.has(PermissionFlagsBits.Administrator);
 const who=i=>i.options.getUser('user')||i.user;
