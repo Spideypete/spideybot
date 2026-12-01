@@ -1409,6 +1409,12 @@ client.on('interactionCreate', async interaction => {
         const candidates = textModels.length ? textModels : availableModels;
         // Prefer alternate stable Flash capacity before retrying an overloaded model.
         const preferredNames = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash-preview'];
+        // The model-list endpoint can omit otherwise callable fallback models for some API projects.
+        for (const fallbackName of preferredNames.slice(0, 3)) {
+          if (!candidates.some(model => String(model.name || '').replace(/^models\\//, '').toLowerCase() === fallbackName)) {
+            candidates.push({ name: 'models/' + fallbackName });
+          }
+        }
         candidates.sort((a, b) => {
           const score = name => {
             const simple = String(name || '').replace(/^models\//, '').toLowerCase();
