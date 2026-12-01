@@ -1615,18 +1615,18 @@ client.once("clientReady", async () => {
     console.error("Music player error:", error);
   });
 
-  // Keep one authoritative slash-command set per server. Publishing the same
-  // built-ins globally and at guild scope can leave users seeing duplicate entries
-  // (for example two /ask options, where one is stale). Remove global copies and
-  // register the current built-ins at guild scope, retaining server-specific custom
-  // commands that are not part of the built-in suite.
+  // Publish /ask globally so the application qualifies for Discord's Supports
+  // Commands badge. Keep all other built-ins guild-scoped to avoid duplicate entries.
+  // Existing server-specific custom commands are preserved.
   try {
     const rest = new REST({ version: '10' }).setToken(token);
     const commands = spideyCommands.map(cmd => cmd.toJSON());
     const builtInNames = new Set(commands.map(command => String(command.name).toLowerCase()));
+    const globalCommands = commands.filter(command => command.name === 'ask');
+    const guildCommands = commands.filter(command => command.name !== 'ask');
 
-    const globalResult = await rest.put(Routes.applicationCommands(client.user.id), { body: [] });
-    console.log(`🧹 Cleared ${globalResult.length} global slash commands so guild commands are the single source of truth.`);
+    const globalResult = await rest.put(Routes.applicationCommands(client.user.id), { body: globalCommands });
+    console.log(`🌐 Registered ${globalResult.length} global slash command(s) for the Supports Commands badge.`);
 
     for (const guild of client.guilds.cache.values()) {
       const route = Routes.applicationGuildCommands(client.user.id, guild.id);
@@ -1646,9 +1646,9 @@ client.once("clientReady", async () => {
           return clean;
         });
 
-      const merged = [...commands, ...retainedCustom].slice(0, 100);
+      const merged = [...guildCommands, ...retainedCustom].slice(0, 100);
       const result = await rest.put(route, { body: merged });
-      console.log(`✅ Registered ${commands.length} built-in commands and preserved ${retainedCustom.length} custom commands for ${guild.id} (${guild.name}); total ${result.length}.`);
+      console.log(`✅ Registered ${guildCommands.length} guild built-in commands and preserved ${retainedCustom.length} custom commands for ${guild.id} (${guild.name}); total ${result.length}.`);
     }
   } catch (error) {
     console.error('[Slash command registration] Failed:', error.message || error);
@@ -1669,6 +1669,9 @@ async function registerSlashCommands(forceOverwrite = false) {
   try {
     const rest = new REST({ version: '10' }).setToken(token);
     const commands = spideyCommands.map(cmd => cmd.toJSON());
+    const globalCommands = commands.filter(command => command.name === 'ask');
+    const guildCommands = commands.filter(command => command.name !== 'ask');
+    await rest.put(Routes.applicationCommands(client.user.id), { body: globalCommands });
     const rawGuildIds = process.env.REGISTER_GUILD_IDS || process.env.GUILD_ID || '';
     const guildIds = rawGuildIds
       .split(',')
@@ -1677,7 +1680,7 @@ async function registerSlashCommands(forceOverwrite = false) {
     if (guildIds.length === 0) guildIds.push(...client.guilds.cache.keys());
     
     if (guildIds.length > 0) {
-      console.log(`📝 Registering ${commands.length} slash commands to ${guildIds.length} guild(s)...`);
+      console.log(`📝 Registering ${guildCommands.length} guild commands (plus ${globalCommands.length} global command) to ${guildIds.length} guild(s)...`);
       console.log('⏳ Guild registration is usually near-instant...');
 
       const results = [];
@@ -1703,10 +1706,10 @@ async function registerSlashCommands(forceOverwrite = false) {
         const startTime = Date.now();
         const data = await rest.put(
           Routes.applicationGuildCommands(client.user.id, guildId),
-          { body: commands }
+          { body: guildCommands }
         );
         const duration = Date.now() - startTime;
-        const count = Array.isArray(data) ? data.length : commands.length;
+        const count = Array.isArray(data) ? data.length : guildCommands.length;
         console.log(`✅ Registered ${count} commands for guild ${guildId} (took ${duration}ms)`);
         results.push({ guildId, count });
       }
@@ -2549,19 +2552,22 @@ client.on("messageCreate", async (msg) => {
     try {
       const rest = new REST({ version: '10' }).setToken(token);
       const commands = spideyCommands.map(cmd => cmd.toJSON());
-      console.log(`📝 Pushing ${commands.length} commands...`);
+      const globalCommands = commands.filter(command => command.name === 'ask');
+      const guildCommands = commands.filter(command => command.name !== 'ask');
+      await rest.put(Routes.applicationCommands(client.user.id), { body: globalCommands });
+      console.log(`📝 Pushing ${guildCommands.length} guild commands and ${globalCommands.length} global command...`);
       const startTime = Date.now();
       
       // Add timeout
       const data = await Promise.race([
-        rest.put(Routes.applicationGuildCommands(client.user.id, msg.guild.id), { body: commands }),
+        rest.put(Routes.applicationGuildCommands(client.user.id, msg.guild.id), { body: guildCommands }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 20000))
       ]);
       
       const duration = Date.now() - startTime;
-      const count = Array.isArray(data) ? data.length : commands.length;
-      console.log(`✅ Registered ${count} commands`);
-      return replyMsg.edit(`✅ Registered ${count} slash commands (${duration}ms).`).catch(() => {});
+      const count = Array.isArray(data) ? data.length : guildCommands.length;
+      console.log(`✅ Registered ${count} guild commands and ${globalCommands.length} global command`);
+      return replyMsg.edit(`✅ Registered ${count} guild commands and ${globalCommands.length} global command (${duration}ms).`).catch(() => {});
     } catch(e) {
       console.error('Register error:', e.message);
       return replyMsg.edit(`❌ Error: ${e.message}`).catch(() => {});
