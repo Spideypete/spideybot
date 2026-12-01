@@ -39,11 +39,13 @@ test('all requested slash command definitions serialize within Discord command l
   }
 });
 
-test('built-in slash commands are registered once per guild without duplicate global copies', () => {
-  assert.ok(indexSource.includes('rest.put(Routes.applicationCommands(client.user.id), { body: [] })'),
-    'startup must clear global built-in commands to prevent duplicate global and guild entries');
-  assert.ok(indexSource.includes('rest.put(route, { body: merged })'),
-    'startup must register the built-in commands at guild scope and preserve custom commands');
-  assert.ok(indexSource.includes('retainedCustom'),
-    'server-specific custom commands must be preserved during command synchronization');
+test('the existing /ask command is global while other built-ins stay guild-scoped', () => {
+  assert.ok(indexSource.includes("const globalCommands = commands.filter(command => command.name === 'ask')"),
+    'the existing /ask command must be included in global application commands');
+  assert.ok(indexSource.includes("const guildCommands = commands.filter(command => command.name !== 'ask')"),
+    'other built-in commands must remain guild-scoped to avoid duplicate entries');
+  assert.ok(indexSource.includes('rest.put(Routes.applicationCommands(client.user.id), { body: globalCommands })'),
+    'startup must publish /ask globally for Supports Commands badge eligibility');
+  assert.ok(indexSource.includes('const merged = [...guildCommands, ...retainedCustom].slice(0, 100)'),
+    'guild registration must preserve server-specific custom commands');
 });
