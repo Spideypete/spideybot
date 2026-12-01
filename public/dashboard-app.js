@@ -1042,7 +1042,23 @@ if(k==='achievements'){
   document.querySelectorAll('[data-remove-custom]').forEach(btn=>btn.addEventListener('click',async()=>{const index=Number(btn.dataset.removeCustom);if(!confirm('Remove this custom slash command?'))return;const next={...cc,items:items.filter((_,i)=>i!==index)};try{const result=await save(id,{customCommands:next});if(result?.success===false)throw new Error(result.error||'Save failed');await renderPanel(id,f,await load(id));}catch(err){alert('Could not remove command: '+err.message);}}));
   attachToggle(id,f,c);return;
  }
- if(k==='economy'){body.innerHTML=card(f[1],f[2],switcher(id,f,c)+check('enabled','Enable economy',c.economy?.enabled!==false)+input('currency','Currency name',c.economy?.currency||'Web Fluid')+input('daily','Daily reward',c.economy?.daily||100,'number')+input('min','Work minimum',c.economy?.workMin||20,'number')+input('max','Work maximum',c.economy?.workMax||60,'number')+'<div class="panel-actions">'+button('save','Save economy')+'</div>');document.getElementById('save').onclick=async()=>{await save(id,{economy:{...(c.economy||{}),enabled:yes('enabled'),currency:val('currency')||'Web Fluid',daily:Number(val('daily'))||100,workMin:Number(val('min'))||20,workMax:Number(val('max'))||60}});alert('Economy saved.');};attachToggle(id,f,c);return;}
+ if(k==='economy'){
+  const tier=effectiveTier(c),symbolLimit=tier==='premium'?5:tier==='pro'?10:0,economy=c.economy||{},savedSymbols=Array.isArray(economy.currencySymbols)?economy.currencySymbols:[];
+  const symbolFields=tier==='free'
+   ? '<label class="field">Currency symbol<input id="currencySymbol" value="₵" disabled></label><p class="mention-help">Free servers use the fixed ₵ currency symbol. Custom symbols unlock with Premium.</p>'
+   : input('currencySymbols','Custom currency symbols (comma-separated, up to '+symbolLimit+')',savedSymbols.join(', '))+input('currencySymbol','Active currency symbol',economy.currencySymbol||savedSymbols[0]||'₵')+'<p class="mention-help">Save up to '+symbolLimit+' symbols, then choose which saved symbol appears in balances and rewards.</p>';
+  const cooldownField=tier==='pro'
+   ? input('workCooldownHours','Work cooldown (hours, 1–168)',economy.workCooldownHours||24,'number')
+   : '<p class="mention-help">Work cooldown: '+(tier==='premium'?'12 hours (Premium)':'24 hours (Free)')+'. '+(tier==='premium'?'A custom cooldown is available on Pro.':'Premium unlocks a shorter work cooldown and custom currency symbols.')+'</p>';
+  body.innerHTML=card(f[1],f[2],switcher(id,f,c)+check('enabled','Enable economy',economy.enabled!==false)+input('currency','Currency name',economy.currency||'Web Fluid')+symbolFields+input('daily','Daily reward',economy.daily||100,'number')+input('min','Work minimum',economy.workMin||20,'number')+input('max','Work maximum',economy.workMax||60,'number')+cooldownField+'<div class="panel-actions">'+button('save','Save economy')+'</div>');
+  document.getElementById('save').onclick=async()=>{
+   const next={...economy,enabled:yes('enabled'),currency:val('currency')||'Web Fluid',daily:Number(val('daily'))||100,workMin:Number(val('min'))||20,workMax:Number(val('max'))||60};
+   if(tier!=='free'){next.currencySymbols=val('currencySymbols').split(',').map(x=>x.trim()).filter(Boolean);next.currencySymbol=val('currencySymbol').trim()||next.currencySymbols[0]||'₵';}
+   if(tier==='pro')next.workCooldownHours=Number(val('workCooldownHours'))||24;
+   const result=await save(id,{economy:next});if(result?.success===false)throw new Error(result.error||'Save failed');alert('Economy saved.');
+  };
+  attachToggle(id,f,c);return;
+ }
  if(k==='emojis'){
   const loadEmojiList=async()=>{const r=await api('/api/guild/'+encodeURIComponent(id)+'/emojis');return r.emojis||[];};
   let emojis=await loadEmojiList();
