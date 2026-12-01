@@ -1010,7 +1010,6 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.DirectMessages,
-    GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessageReactions
@@ -1145,42 +1144,8 @@ async function completeDmVerification(guildId, userId, methodLabel) {
   return { alreadyVerified: false, guild, member };
 }
 
-client.on('messageCreate', async message => {
-  if (!message?.author || message.author.bot || message.guild) return;
-  const pending = [...pendingDmVerification.entries()].find(([, item]) =>
-    item.userId === message.author.id && item.method === 'dm_text');
-  if (!pending) return;
-  const [key, challenge] = pending;
-  if (Date.now() > challenge.expiresAt) {
-    pendingDmVerification.delete(key);
-    const guild = client.guilds.cache.get(challenge.guildId);
-    if (guild) await sendVerificationLog(guild, getGuildConfig(guild.id), 'DM text challenge expired', 'Member: <@' + message.author.id + '> (' + message.author.id + ')\nChallenge expired before a correct answer was received.', 0xe67e22);
-    await message.reply('This verification challenge expired. Please return to the server and press Verify to start again.').catch(() => {});
-    return;
-  }
-  if (String(message.content || '').trim().toUpperCase() !== challenge.answer) {
-    challenge.attempts += 1;
-    const guild = client.guilds.cache.get(challenge.guildId);
-    if (challenge.attempts >= 3) {
-      pendingDmVerification.delete(key);
-      if (guild) await sendVerificationLog(guild, getGuildConfig(guild.id), 'DM text challenge failed', 'Member: <@' + message.author.id + '> (' + message.author.id + ')\nMethod: Type the text\nResult: three incorrect answers; no verified role was granted.', 0xe74c3c);
-      await message.reply('That answer is incorrect. This challenge has ended after 3 attempts. Return to the server and press Verify to try again.').catch(() => {});
-    } else {
-      await message.reply('That answer is not correct. Please try again (' + challenge.attempts + '/3 incorrect attempts).').catch(() => {});
-    }
-    return;
-  }
-  pendingDmVerification.delete(key);
-  try {
-    const result = await completeDmVerification(challenge.guildId, message.author.id, 'Type the text');
-    await message.reply(result.alreadyVerified ? 'You are already verified in **' + result.guild.name + '**.' : '✅ You are verified in **' + result.guild.name + '**.').catch(() => {});
-  } catch (error) {
-    const guild = client.guilds.cache.get(challenge.guildId);
-    if (guild) await sendVerificationLog(guild, getGuildConfig(guild.id), 'DM text verification failed', 'Member: <@' + message.author.id + '> (' + message.author.id + ')\nError: ' + String(error.message || error).slice(0, 900), 0xe74c3c);
-    await message.reply(error.message || 'Verification could not be completed. Please contact a moderator.').catch(() => {});
-  }
-});
-
+// DM text CAPTCHA is intentionally not used: it requires reading arbitrary DM content.
+// The existing interactive DM image/button challenge remains available instead.
 client.on('interactionCreate', async interaction => {
   if (!interaction.isButton?.() || !String(interaction.customId || '').startsWith('spidey_dmverify:')) return;
   if (interaction.guild || !interaction.user) {
@@ -1281,7 +1246,9 @@ client.on('interactionCreate', async interaction => {
       await interaction.reply({ content: '🔒 Your Discord account is ' + accountAgeDays.toFixed(1) + ' days old. This server requires accounts to be at least ' + minimumAccountAgeDays + ' days old before verification. You have been placed in quarantine until a moderator reviews your account.', ephemeral: true });
       return;
     }
-    const verificationMethod = String(verification.method || 'button');
+    const configuredVerificationMethod = String(verification.method || 'button');
+    // Legacy text CAPTCHA settings fall back to the interactive image/button challenge.
+    const verificationMethod = configuredVerificationMethod === 'dm_text' ? 'dm_image' : configuredVerificationMethod;
     if (verificationMethod === 'dm_text' || verificationMethod === 'dm_image') {
       const challengeKey = guild.id + ':' + interaction.user.id;
       for (const [key, item] of pendingDmVerification.entries()) {
