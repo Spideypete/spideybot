@@ -18,11 +18,14 @@ const ticketRuntime=require('../tickets/ticketing.runtime.cjs');
 const customSlashRuntime=require('../custom-commands/custom-slash-runtime.cjs');
 const reactionRolesService=require('../reaction-roles/reaction-roles.service.cjs');
 const fmt=n=>new Intl.NumberFormat().format(Math.max(0,n||0));
+const currencyText=(guildId,economy,amount)=>{const tier=subscriptionManager.getGuildPlanPolicy(guildId).tier;const symbol=tier==='free'?'₵':String(economy?.currencySymbol||'₵').slice(0,8);const name=String(economy?.currency||'Web Fluid').trim()||'Web Fluid';return symbol+fmt(amount)+' '+name;};
+const workCooldownMs=(tier,economy)=>tier==='premium'?12*60*60*1000:tier==='pro'?Math.max(1,Math.min(168,Number(economy?.workCooldownHours)||24))*60*60*1000:24*60*60*1000;
+const workCooldownReply=(last,cooldown)=>'⏳ You have already worked. You can work again <t:'+Math.ceil((last+cooldown)/1000)+':R>.';
 const isAdmin=i=>!!i.member?.permissions?.has(PermissionFlagsBits.Administrator);
 const who=i=>i.options.getUser('user')||i.user;
 const COMMAND_FEATURE={
   goodbye:'welcome',avatar:'members',userinfo:'members',serverinfo:'members',roleinfo:'members',botinfo:'system',membercount:'members',permissions:'members',profile:'members',rank:'levels',
-  daily:'economy',beg:'economy',deposit:'economy',withdraw:'economy',inventory:'economy',shop:'economy',buy:'economy',give:'economy',rob:'economy',crime:'economy',pet:'economy',
+  daily:'economy',work:'economy',beg:'economy',deposit:'economy',withdraw:'economy',inventory:'economy',shop:'economy',buy:'economy',give:'economy',rob:'economy',crime:'economy',pet:'economy',
   poll:'polls',deletepoll:'polls',calculator:'community',ascii:'community',advice:'community',dadjoke:'community',wouldyourrather:'community',hack:'community',relationship:'community',
   warn:'moderator',warnings:'moderator',kick:'moderator',ban:'moderator',mute:'moderator',unmute:'moderator',purge:'moderator',softban:'moderator',unban:'moderator',clearwarnings:'moderator',slowmode:'moderator',lock:'moderator',unlock:'moderator',nickname:'moderator',role:'moderator',announce:'moderator',say:'moderator',thread:'ticketing',ticket:'ticketing',
   automod:'automod',automodwords:'automod',automodlinks:'automod',automodspam:'automod',auditlog:'audit',setprefix:'welcome',sticky:'commands',unsticky:'commands',counting:'community',welcome:'welcome',autorole:'welcome',verify:'moderator',commandtoggle:'commands',
@@ -686,16 +689,24 @@ async function execute(i,ctx){
     if(n==='debug'){await i.reply(JSON.stringify({guild:i.guild.id,automod:c.automod.enabled,levels:c.levels.enabled,commands:Object.keys(c.commandToggles).length},null,2));return true;}
     if(n==='reloadconfig'){svc.get(i.guild.id);await i.reply('♻️ Guild configuration normalized and reloaded.');return true;}
 
+    if(n==='work'){
+      const e=c.economy,me=svc.balance(i.guild.id,i.user.id),now=Date.now(),cooldown=workCooldownMs(plan.tier,e),last=Number(me.work)||0;
+      if(e.enabled===false)return i.reply({content:'The economy is disabled for this server.',ephemeral:true});
+      if(last>0&&now-last<cooldown)return i.reply({content:workCooldownReply(last,cooldown),ephemeral:true});
+      const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),earned=min+Math.floor(Math.random()*(max-min+1));
+      me.cash=(Number(me.cash)||0)+earned;me.work=now;svc.save(i.guild.id,{economy:e});
+      return i.reply('💼 You worked and earned **'+currencyText(i.guild.id,e,earned)+'**. Next work available <t:'+Math.ceil((now+cooldown)/1000)+':R>.');
+    }
     if(['daily','beg','deposit','withdraw','inventory','shop','buy','give','rob','crime','pet'].includes(n)){
       const e=c.economy,me=svc.balance(i.guild.id,i.user.id),amount=i.options.getInteger('amount');
-      if(n==='daily'){if(Date.now()-me.daily<86400000)return i.reply('⏳ Daily reward is still on cooldown.');me.cash+=e.daily||100;me.daily=Date.now();svc.save(i.guild.id,{economy:e});return i.reply('💰 Claimed '+fmt(e.daily||100)+' '+e.currency+'.');}
-      if(n==='beg'){const x=5+Math.floor(Math.random()*26);me.cash+=x;svc.save(i.guild.id,{economy:e});return i.reply('🙏 You received '+x+' '+e.currency+'.');}
+      if(n==='daily'){if(Date.now()-me.daily<86400000)return i.reply('⏳ Daily reward is still on cooldown.');me.cash+=e.daily||100;me.daily=Date.now();svc.save(i.guild.id,{economy:e});return i.reply('💰 Claimed '+currencyText(i.guild.id,e,e.daily||100)+'.');}
+      if(n==='beg'){const x=5+Math.floor(Math.random()*26);me.cash+=x;svc.save(i.guild.id,{economy:e});return i.reply('🙏 You received '+currencyText(i.guild.id,e,x)+'.');}
       if(n==='deposit'){if(me.cash<amount)return i.reply('❌ Not enough cash.');me.cash-=amount;me.bank+=amount;svc.save(i.guild.id,{economy:e});return i.reply('🏦 Deposited '+fmt(amount)+'.');}
       if(n==='withdraw'){if(me.bank<amount)return i.reply('❌ Not enough in bank.');me.bank-=amount;me.cash+=amount;svc.save(i.guild.id,{economy:e});return i.reply('🏦 Withdrew '+fmt(amount)+'.');}
       if(n==='inventory'){const x=svc.balance(i.guild.id,u.id);return i.reply('🎒 '+((x.inventory||[]).join(', ')||'Empty'));}
       if(n==='shop'){return i.reply((e.shop||[]).map(x=>'• '+x.name+' — '+fmt(x.price)).join('\n')||'Shop is empty.');}
       if(n==='buy'){const item=(e.shop||[]).find(x=>x.name.toLowerCase()===i.options.getString('item').toLowerCase());if(!item)return i.reply('❌ Item not found.');if(me.cash<item.price)return i.reply('❌ Not enough cash.');me.cash-=item.price;me.inventory.push(item.name);svc.save(i.guild.id,{economy:e});return i.reply('🛒 Bought '+item.name+'.');}
-      if(n==='give'){const to=i.options.getUser('user');if(to.id===i.user.id||me.cash<amount)return i.reply('❌ Invalid target or insufficient cash.');const t=svc.balance(i.guild.id,to.id);me.cash-=amount;t.cash+=amount;svc.save(i.guild.id,{economy:e});return i.reply('💸 Sent '+fmt(amount)+' '+e.currency+' to '+to+'.');}
+      if(n==='give'){const to=i.options.getUser('user');if(to.id===i.user.id||me.cash<amount)return i.reply('❌ Invalid target or insufficient cash.');const t=svc.balance(i.guild.id,to.id);me.cash-=amount;t.cash+=amount;svc.save(i.guild.id,{economy:e});return i.reply('💸 Sent '+currencyText(i.guild.id,e,amount)+' to '+to+'.');}
       if(n==='rob'||n==='crime'){const x=10+Math.floor(Math.random()*91);if(Math.random()<0.55){me.cash+=x;svc.save(i.guild.id,{economy:e});return i.reply('💰 Success: +'+x+' '+e.currency+'.');}me.cash=Math.max(0,me.cash-Math.ceil(x/2));svc.save(i.guild.id,{economy:e});return i.reply('🚨 Failed and lost some cash.');}
       if(n==='pet'){const name=i.options.getString('name');if(name){me.pet=name;svc.save(i.guild.id,{economy:e});return i.reply('🐾 Pet set to '+name+'.');}return i.reply('🐾 Pet: '+(me.pet||'None'));}
     }
@@ -1039,9 +1050,9 @@ async function handlePrefix(msg,ctx){
       if(n==='resetxp')nextXp=0;else{const amount=Number(a[1]);if(!Number.isInteger(amount)||amount<0||(n!=='setxp'&&amount===0))return reply('❌ Enter a valid whole-number XP amount.');nextXp=n==='addxp'?Math.max(0,Number(current.xp)||0)+amount:n==='removexp'?Math.max(0,(Number(current.xp)||0)-amount):amount;}
       const per=Math.max(1,Number(c.levels.xpPerLevel)||500);c.levels.users[target.id]={xp:nextXp,level:Math.floor(nextXp/per)};svc.save(msg.guild.id,{levels:c.levels});return reply('✅ Updated '+target.username+': '+fmt(nextXp)+' total XP, Level '+Math.floor(nextXp/per)+'.');
     }
-    if(n==='balance'){const m=svc.balance(msg.guild.id,msg.author.id);return reply('💰 Cash: '+fmt(m.cash)+' | Bank: '+fmt(m.bank));}
-    if(n==='daily'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id);if(Date.now()-m.daily<86400000)return reply('⏳ Daily cooldown active.');m.cash+=e.daily||100;m.daily=Date.now();svc.save(msg.guild.id,{economy:e});return reply('💰 Daily claimed.');}
-    if(n==='work'||n==='beg'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),x=n==='work'?e.workMin+Math.floor(Math.random()*(e.workMax-e.workMin+1)):5+Math.floor(Math.random()*26);m.cash+=x;svc.save(msg.guild.id,{economy:e});return reply('💰 Earned '+x+' coins.');}
+    if(n==='balance'){const m=svc.balance(msg.guild.id,msg.author.id);return reply('💰 Cash: '+currencyText(msg.guild.id,c.economy,m.cash)+' | Bank: '+currencyText(msg.guild.id,c.economy,m.bank));}
+    if(n==='daily'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id);if(Date.now()-m.daily<86400000)return reply('⏳ Daily cooldown active.');m.cash+=e.daily||100;m.daily=Date.now();svc.save(msg.guild.id,{economy:e});return reply('💰 Daily claimed: '+currencyText(msg.guild.id,e,e.daily||100)+'.');}
+    if(n==='work'||n==='beg'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),now=Date.now();if(n==='work'){const tier=subscriptionManager.getGuildPlanPolicy(msg.guild.id).tier,cooldown=workCooldownMs(tier,e),last=Number(m.work)||0;if(last>0&&now-last<cooldown)return reply(workCooldownReply(last,cooldown));const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),x=min+Math.floor(Math.random()*(max-min+1));m.cash+=x;m.work=now;svc.save(msg.guild.id,{economy:e});return reply('💼 You worked and earned **'+currencyText(msg.guild.id,e,x)+'**. Next work available <t:'+Math.ceil((now+cooldown)/1000)+':R>.');}const x=5+Math.floor(Math.random()*26);m.cash+=x;svc.save(msg.guild.id,{economy:e});return reply('🙏 You received '+currencyText(msg.guild.id,e,x)+'.');}
     if(n==='inventory')return reply('🎒 '+((svc.balance(msg.guild.id,msg.author.id).inventory||[]).join(', ')||'Empty'));
     if(n==='shop')return reply((c.economy.shop||[]).map(x=>x.name+': '+x.price).join('\n')||'Shop is empty.');
     if(n==='buy'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),it=(e.shop||[]).find(x=>x.name.toLowerCase()===a.join(' ').toLowerCase());if(!it)return reply('❌ Item not found.');if(m.cash<it.price)return reply('❌ Not enough cash.');m.cash-=it.price;m.inventory.push(it.name);svc.save(msg.guild.id,{economy:e});return reply('🛒 Bought '+it.name+'.');}
