@@ -47,7 +47,7 @@ async function saveGuildSettings(req,res){
     }else{
       if(Object.prototype.hasOwnProperty.call(patch.economy,'currencySymbols')){
         const raw=Array.isArray(patch.economy.currencySymbols)?patch.economy.currencySymbols:[];
-        const symbols=[...new Set(raw.map(value=>String(value||'').trim()).filter(value=>value&&value.length<=8&&!/\\s/.test(value)))];
+        const symbols=[...new Set(raw.map(value=>String(value||'').trim()).filter(value=>value&&value.length<=8&&!value.includes(' ')))];
         if(symbols.length>symbolLimit)return rejectLimit('custom currency symbols',symbolLimit);
         patch.economy.currencySymbols=symbols;
         const selected=String(patch.economy.currencySymbol||'').trim();
