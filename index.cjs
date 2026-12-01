@@ -1830,6 +1830,12 @@ client.on("messageCreate", async (msg) => {
     }
   }
 
+  // Legacy message-based command handlers are intentionally inactive. All supported
+  // bot commands are registered through Discord's slash-command interaction system.
+  // This guard also prevents empty/unavailable message content from entering the
+  // legacy text parser when the privileged intent is not requested.
+  if (!msg.content) return;
+
   // ============== PERMISSIONS FROM DASHBOARD ==============
   if (msg.content.startsWith("/")) {
     const permissions = guildConfig.permissions || {};
