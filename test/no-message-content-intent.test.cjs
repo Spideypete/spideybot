@@ -19,6 +19,25 @@ test('legacy DM text verification falls back to the interactive image challenge'
   assert.doesNotMatch(index, /String\(message\.content/);
 });
 
+test('legacy message parser exits before reading command text', () => {
+  const index = read('index.cjs');
+  const guard = index.indexOf('if (!msg.content) return;');
+  const parser = index.indexOf('if (msg.content.startsWith("/"))');
+  assert.ok(guard >= 0 && parser > guard, 'message content guard must precede the legacy parser');
+});
+
+test('AutoMod does not match empty message content as a keyword or duplicate', () => {
+  const handler = read('src/features/spidey-suite/spidey-suite.handler.cjs');
+  assert.match(handler, /!isWhitelisted&&!reason&&content\.length\?findAutoModTerm/);
+  assert.match(handler, /!isWhitelisted&&!reason&&content\.length&&a\.antiDuplicate/);
+});
+
+test('dashboard explains which text filters are unavailable', () => {
+  const dashboard = read('public/dashboard-app.js');
+  assert.match(dashboard, /Message-text filtering limitation/);
+  assert.match(dashboard, /Emoji milestones are paused/);
+});
+
 test('ordinary level XP does not inspect message text', () => {
   const levels = read('src/features/levels/levels.handler.cjs');
   assert.doesNotMatch(levels, /message\.content/);
