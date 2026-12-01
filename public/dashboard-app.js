@@ -875,6 +875,7 @@ async function renderPanel(id,f,c){
   const section=(heading,sub,html)=>'<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>'+heading+'</h3><p>'+sub+'</p></div></div>'+html+'</section>';
   body.innerHTML=card('AutoMod protection','Build server rules, choose responses and route alerts to your staff channel.',
    '<div class="welcome-panel">'+
+   '<p class="mention-help"><strong>Message-text filtering limitation:</strong> SPIDEY BOT does not request Discord’s privileged Message Content intent. Keyword/profanity, invite/link, repeated-text and capitalisation scans cannot inspect message text. Rapid-message and mass-mention protections remain available. For keyword filtering, configure Discord’s built-in AutoMod rules in Server Settings.</p>'+
    section('Protection status','Controls are saved to this server configuration.',check('enabled','Enable AutoMod',am.enabled!==false)+check('notifyUser','Privately notify the member after a block',am.notifyUser!==false))+
    section('Keyword filters','Turn on curated categories and add up to three custom rules. Each custom rule accepts up to 1,000 terms.',
     check('presetProfanity','Profanity filter',am.presetProfanity!==false)+check('presetSlurs','Slur filter',!!am.presetSlurs)+check('presetSexual','Explicit sexual-content filter',!!am.presetSexual)+
