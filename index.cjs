@@ -1407,18 +1407,27 @@ client.on('interactionCreate', async interaction => {
           !/(tts|audio|image|embedding|robotics|live|aqa|veo)/i.test(String(model.name || ''))
         );
         const candidates = textModels.length ? textModels : availableModels;
-        const preferredNames = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash', 'gemini-2.0-flash', 'gemini-2.5-flash'];
+        // Prefer alternate stable Flash capacity before retrying an overloaded model.
+        const preferredNames = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash-preview'];
+        // The model-list endpoint can omit otherwise callable fallback models for some API projects.
+        for (const fallbackName of preferredNames.slice(0, 3)) {
+          if (!candidates.some(model => String(model.name || '').replace(/^models\//, '').toLowerCase() === fallbackName)) {
+            candidates.push({ name: 'models/' + fallbackName });
+          }
+        }
         candidates.sort((a, b) => {
           const score = name => {
             const simple = String(name || '').replace(/^models\//, '').toLowerCase();
             const exact = preferredNames.indexOf(simple);
             if (exact >= 0) return exact;
-            if (/flash/i.test(simple)) return 10;
+            if (/flash-lite/i.test(simple)) return 20;
+            if (/flash/i.test(simple)) return 30;
             return 100;
           };
           return score(a.name) - score(b.name);
         });
-        availableModels.splice(0, availableModels.length, ...candidates);
+        // Keep fallback bounded so one /ask request cannot cycle through every listed model.
+        availableModels.splice(0, availableModels.length, ...candidates.slice(0, 5));
         if (!availableModels.length) {
           console.error('[Gemini AI] No Gemini model supporting generateContent was returned by the model list.');
           return interaction.editReply('The AI service is temporarily unavailable because no supported Gemini model is available for this API key.');
@@ -1435,23 +1444,33 @@ client.on('interactionCreate', async interaction => {
         let response;
         let lastModelError;
         for (const model of availableModels) {
-          try {
-            const modelName = String(model.name || '').replace(/^\/+/, '');
-            console.log('[Gemini AI] Trying model:', modelName);
-            response = await axios.post(
-              `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-              requestBody,
-              { headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' }, timeout: 25000 }
-            );
-            console.log('[Gemini AI] Model succeeded:', modelName);
-            break;
-          } catch (modelError) {
-            lastModelError = modelError;
-            const status = modelError.response?.status;
-            const apiMessage = modelError.response?.data?.error?.message;
-            console.error('[Gemini AI] Model failed:', model.name, status || modelError.message, apiMessage ? String(apiMessage).slice(0, 250) : '');
-            if (![400, 404, 429, 500, 502, 503, 504].includes(status)) throw modelError;
+          const modelName = String(model.name || '').replace(/^\/+/, '');
+          // Bound each attempt, retry a transient 503 once, then fail over quickly.
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              console.log('[Gemini AI] Trying model:', modelName, 'attempt', attempt + 1);
+              response = await axios.post(
+                `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
+                requestBody,
+                { headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' }, timeout: 12000 }
+              );
+              console.log('[Gemini AI] Model succeeded:', modelName);
+              break;
+            } catch (modelError) {
+              lastModelError = modelError;
+              const status = modelError.response?.status;
+              const apiMessage = modelError.response?.data?.error?.message;
+              const timedOut = ['ECONNABORTED', 'ETIMEDOUT'].includes(modelError.code) || /timeout/i.test(String(modelError.message || ''));
+              console.error('[Gemini AI] Model failed:', modelName, status || modelError.message, apiMessage ? String(apiMessage).slice(0, 250) : '');
+              if (![400, 404, 408, 429, 500, 502, 503, 504].includes(status) && !timedOut) throw modelError;
+              if (status === 503 && attempt === 0) {
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                continue;
+              }
+              break;
+            }
           }
+          if (response) break;
         }
         if (!response) throw lastModelError || new Error('No Gemini model could generate a response');
         const answer = response.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
