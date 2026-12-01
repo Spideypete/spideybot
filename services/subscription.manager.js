@@ -61,6 +61,15 @@ function getGuildPlanPolicy(guildId) {
 function getPlanLimit(guildId, key) {
   return getGuildPlanPolicy(guildId)[key] ?? PLAN_POLICY.free[key] ?? 0;
 }
+function getEconomyWorkCooldownMs(tier, configuredHours) {
+  if (tier === 'premium') return 12 * 60 * 60 * 1000;
+  if (tier === 'pro') {
+    const requested = Number(configuredHours);
+    const hours = Number.isFinite(requested) && requested > 0 ? Math.max(1, Math.min(168, requested)) : 24;
+    return hours * 60 * 60 * 1000;
+  }
+  return 24 * 60 * 60 * 1000;
+}
 function isPlanFeatureAllowed(guildId, feature) {
   const policy = getGuildPlanPolicy(guildId);
   if (feature === 'welcome' || feature === 'goodbye' || feature === 'moderator' || feature === 'automod' || feature === 'audit' || feature === 'levels' || feature === 'ticketing' || feature === 'casino' || feature === 'lottery' || feature === 'games' || feature === 'system' || feature === 'achievements' || feature === 'reminders' || feature === 'birthdays' || feature === 'economy' || feature === 'customCommands' || feature === 'inviteTracker' || feature === 'giveaways' || feature === 'embeds' || feature === 'socialAlerts') return true;
@@ -258,6 +267,7 @@ module.exports = {
   getGuildTier,
   getGuildPlanPolicy,
   getPlanLimit,
+  getEconomyWorkCooldownMs,
   isPlanFeatureAllowed,
   PLAN_POLICY,
   redeemActivationKey,
