@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://spideybot.up.railway.app/sitemap.xml
+Sitemap: https://spidey-bot.com/sitemap.xml
