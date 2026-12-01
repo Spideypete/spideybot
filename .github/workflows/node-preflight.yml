@@ -15,6 +15,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # The repository's lockfile predates the currently declared better-sqlite3
+      # dependency. Use npm install (the same strategy as the Railway Dockerfile)
+      # so CI resolves package.json and the lockfile consistently before testing.
+      - run: npm install --no-audit --no-fund
+      - run: npm test
       - run: node scripts/preflight.cjs
       - run: node --check index.cjs
