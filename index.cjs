@@ -1411,7 +1411,7 @@ client.on('interactionCreate', async interaction => {
         const preferredNames = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash-preview'];
         candidates.sort((a, b) => {
           const score = name => {
-            const simple = String(name || '').replace(/^models\\//, '').toLowerCase();
+            const simple = String(name || '').replace(/^models\//, '').toLowerCase();
             const exact = preferredNames.indexOf(simple);
             if (exact >= 0) return exact;
             if (/flash-lite/i.test(simple)) return 20;
@@ -1438,7 +1438,7 @@ client.on('interactionCreate', async interaction => {
         let response;
         let lastModelError;
         for (const model of availableModels) {
-          const modelName = String(model.name || '').replace(/^\\/+/, '');
+          const modelName = String(model.name || '').replace(/^\/+/, '');
           // Bound each attempt, retry a transient 503 once, then fail over quickly.
           for (let attempt = 0; attempt < 2; attempt++) {
             try {
