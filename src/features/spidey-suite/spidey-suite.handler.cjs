@@ -690,7 +690,13 @@ async function execute(i,ctx){
     if(n==='reloadconfig'){svc.get(i.guild.id);await i.reply('♻️ Guild configuration normalized and reloaded.');return true;}
 
     if(n==='work'){
-      const e=c.economy,me=svc.balance(i.guild.id,i.user.id),now=Date.now(),cooldown=workCooldownMs(plan.tier,e),last=Number(me.work)||0;
+      // Reload the persisted suite settings and subscription immediately before
+      // enforcing the cooldown. Do not rely on the command's earlier config snapshot.
+      const latestConfig=svc.get(i.guild.id);
+      const e=latestConfig.economy||{};
+      const me=svc.balance(i.guild.id,i.user.id);
+      const currentTier=subscriptionManager.getGuildPlanPolicy(i.guild.id).tier;
+      const now=Date.now(),cooldown=workCooldownMs(currentTier,e),last=Number(me.work)||0;
       if(e.enabled===false)return i.reply({content:'The economy is disabled for this server.',ephemeral:true});
       if(last>0&&now-last<cooldown)return i.reply({content:workCooldownReply(last,cooldown),ephemeral:true});
       const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),earned=min+Math.floor(Math.random()*(max-min+1));
@@ -1052,7 +1058,7 @@ async function handlePrefix(msg,ctx){
     }
     if(n==='balance'){const m=svc.balance(msg.guild.id,msg.author.id);return reply('💰 Cash: '+currencyText(msg.guild.id,c.economy,m.cash)+' | Bank: '+currencyText(msg.guild.id,c.economy,m.bank));}
     if(n==='daily'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id);if(Date.now()-m.daily<86400000)return reply('⏳ Daily cooldown active.');m.cash+=e.daily||100;m.daily=Date.now();svc.save(msg.guild.id,{economy:e});return reply('💰 Daily claimed: '+currencyText(msg.guild.id,e,e.daily||100)+'.');}
-    if(n==='work'||n==='beg'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),now=Date.now();if(n==='work'){if(e.enabled===false)return reply('The economy is disabled for this server.');const tier=subscriptionManager.getGuildPlanPolicy(msg.guild.id).tier,cooldown=workCooldownMs(tier,e),last=Number(m.work)||0;if(last>0&&now-last<cooldown)return reply(workCooldownReply(last,cooldown));const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),x=min+Math.floor(Math.random()*(max-min+1));m.cash+=x;m.work=now;e.users=e.users||{};e.users[msg.author.id]=m;svc.save(msg.guild.id,{economy:e});return reply('💼 You worked and earned **'+currencyText(msg.guild.id,e,x)+'**. Next work available <t:'+Math.ceil((now+cooldown)/1000)+':R>.');}const x=5+Math.floor(Math.random()*26);m.cash+=x;svc.save(msg.guild.id,{economy:e});return reply('🙏 You received '+currencyText(msg.guild.id,e,x)+'.');}
+    if(n==='work'||n==='beg'){let e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),now=Date.now();if(n==='work'){const latestConfig=svc.get(msg.guild.id);e=latestConfig.economy||{};m=e.users?.[msg.author.id]||m;if(e.enabled===false)return reply('The economy is disabled for this server.');const tier=subscriptionManager.getGuildPlanPolicy(msg.guild.id).tier,cooldown=workCooldownMs(tier,e),last=Number(m.work)||0;if(last>0&&now-last<cooldown)return reply(workCooldownReply(last,cooldown));const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),x=min+Math.floor(Math.random()*(max-min+1));m.cash+=x;m.work=now;e.users=e.users||{};e.users[msg.author.id]=m;svc.save(msg.guild.id,{economy:e});return reply('💼 You worked and earned **'+currencyText(msg.guild.id,e,x)+'**. Next work available <t:'+Math.ceil((now+cooldown)/1000)+':R>.');}const x=5+Math.floor(Math.random()*26);m.cash+=x;svc.save(msg.guild.id,{economy:e});return reply('🙏 You received '+currencyText(msg.guild.id,e,x)+'.');}
     if(n==='inventory')return reply('🎒 '+((svc.balance(msg.guild.id,msg.author.id).inventory||[]).join(', ')||'Empty'));
     if(n==='shop')return reply((c.economy.shop||[]).map(x=>x.name+': '+x.price).join('\n')||'Shop is empty.');
     if(n==='buy'){const e=c.economy,m=svc.balance(msg.guild.id,msg.author.id),it=(e.shop||[]).find(x=>x.name.toLowerCase()===a.join(' ').toLowerCase());if(!it)return reply('❌ Item not found.');if(m.cash<it.price)return reply('❌ Not enough cash.');m.cash-=it.price;m.inventory.push(it.name);svc.save(msg.guild.id,{economy:e});return reply('🛒 Bought '+it.name+'.');}
