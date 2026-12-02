@@ -690,7 +690,13 @@ async function execute(i,ctx){
     if(n==='reloadconfig'){svc.get(i.guild.id);await i.reply('♻️ Guild configuration normalized and reloaded.');return true;}
 
     if(n==='work'){
-      const e=c.economy,me=svc.balance(i.guild.id,i.user.id),now=Date.now(),cooldown=workCooldownMs(plan.tier,e),last=Number(me.work)||0;
+      // Reload the persisted suite settings and subscription immediately before
+      // enforcing the cooldown. Do not rely on the command's earlier config snapshot.
+      const latestConfig=svc.get(i.guild.id);
+      const e=latestConfig.economy||{};
+      const me=svc.balance(i.guild.id,i.user.id);
+      const currentTier=subscriptionManager.getGuildPlanPolicy(i.guild.id).tier;
+      const now=Date.now(),cooldown=workCooldownMs(currentTier,e),last=Number(me.work)||0;
       if(e.enabled===false)return i.reply({content:'The economy is disabled for this server.',ephemeral:true});
       if(last>0&&now-last<cooldown)return i.reply({content:workCooldownReply(last,cooldown),ephemeral:true});
       const min=Math.max(0,Number(e.workMin)||20),max=Math.max(min,Number(e.workMax)||60),earned=min+Math.floor(Math.random()*(max-min+1));
