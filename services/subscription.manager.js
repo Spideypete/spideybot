@@ -3,7 +3,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const configFile = path.join(__dirname, '../config.json');
+// Keep subscription lookups on the same persistent config file as the main config manager.
+const configFile = process.env.SPIDEYBOT_CONFIG_PATH || path.join(__dirname, '../config.json');
 
 function loadConfig() {
   try {
