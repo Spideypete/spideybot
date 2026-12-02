@@ -25,21 +25,21 @@ const PLAN_POLICY = {
     customCommands: 5, inviteMilestones: 10, embedMessages: 2, levelRoleRewards: 10, socialAccountsPerSection: 5,
     giveawayInviteMessages: 10, polls: false, emojis: false, music: false, embedStyling: false,
     reactionRoleDmConfirmation: true, achievementAnnouncements: false, reminderBehaviour: false,
-    birthdayCustomEvents: false, economyCustomCurrency: false, aiDailyRequests: 50
+    birthdayCustomEvents: false, economyCustomCurrency: false, economyCurrencySymbols: 0, economyCustomWorkCooldown: false, aiDailyRequests: 50
   },
   premium: {
     reactionRoles: 8, reactionsPerMessage: 10, achievementsMessages: 15, achievementsEmoji: 15,
     customCommands: 25, inviteMilestones: 20, embedMessages: 5, levelRoleRewards: 20, socialAccountsPerSection: 10,
     giveawayInviteMessages: 20, polls: true, emojis: true, music: true, embedStyling: true,
     reactionRoleDmConfirmation: false, achievementAnnouncements: true, reminderBehaviour: true,
-    birthdayCustomEvents: true, economyCustomCurrency: true, aiDailyRequests: 200
+    birthdayCustomEvents: true, economyCustomCurrency: true, economyCurrencySymbols: 5, economyCustomWorkCooldown: false, aiDailyRequests: 200
   },
   pro: {
     reactionRoles: Infinity, reactionsPerMessage: Infinity, achievementsMessages: Infinity, achievementsEmoji: Infinity,
     customCommands: 100, inviteMilestones: 100, embedMessages: 30, levelRoleRewards: 100, socialAccountsPerSection: 20,
     giveawayInviteMessages: 100, polls: true, emojis: true, music: true, embedStyling: true,
     reactionRoleDmConfirmation: false, achievementAnnouncements: true, reminderBehaviour: true,
-    birthdayCustomEvents: true, economyCustomCurrency: true, aiDailyRequests: 1000
+    birthdayCustomEvents: true, economyCustomCurrency: true, economyCurrencySymbols: 10, economyCustomWorkCooldown: true, aiDailyRequests: 1000
   }
 };
 const DEFAULT_FEATURE_TOGGLES = {
@@ -60,6 +60,15 @@ function getGuildPlanPolicy(guildId) {
 }
 function getPlanLimit(guildId, key) {
   return getGuildPlanPolicy(guildId)[key] ?? PLAN_POLICY.free[key] ?? 0;
+}
+function getEconomyWorkCooldownMs(tier, configuredHours) {
+  if (tier === 'premium') return 12 * 60 * 60 * 1000;
+  if (tier === 'pro') {
+    const requested = Number(configuredHours);
+    const hours = Number.isFinite(requested) && requested > 0 ? Math.max(1, Math.min(168, requested)) : 24;
+    return hours * 60 * 60 * 1000;
+  }
+  return 24 * 60 * 60 * 1000;
 }
 function isPlanFeatureAllowed(guildId, feature) {
   const policy = getGuildPlanPolicy(guildId);
@@ -258,6 +267,7 @@ module.exports = {
   getGuildTier,
   getGuildPlanPolicy,
   getPlanLimit,
+  getEconomyWorkCooldownMs,
   isPlanFeatureAllowed,
   PLAN_POLICY,
   redeemActivationKey,

@@ -35,6 +35,41 @@ async function saveGuildSettings(req,res){
   const policy=subscriptionManager.getGuildPlanPolicy(id);
   const current=svc.get(id);
   const rejectLimit=(label,limit)=>res.status(403).json({success:false,error:'This server has reached its '+limit+' '+label+' limit for the '+policy.tier.toUpperCase()+' plan.',upgradeRequired:true,limit,currentTier:policy.tier});
+  if(patch.economy&&typeof patch.economy==='object'&&!Array.isArray(patch.economy)){
+    patch.economy={...patch.economy};
+    const symbolLimit=Number(policy.economyCurrencySymbols)||0;
+    if(policy.tier==='free'){
+      // Keep any previously saved paid settings for a future upgrade, but never
+      // allow the Free plan to change or apply a custom symbol or cooldown.
+      delete patch.economy.currencySymbol;
+      delete patch.economy.currencySymbols;
+      delete patch.economy.workCooldownHours;
+    }else{
+      if(Object.prototype.hasOwnProperty.call(patch.economy,'currencySymbols')){
+        const raw=Array.isArray(patch.economy.currencySymbols)?patch.economy.currencySymbols:[];
+        const symbols=[...new Set(raw.map(value=>String(value||'').trim()).filter(value=>value&&value.length<=8&&!value.includes(' ')))];
+        if(symbols.length>symbolLimit)return rejectLimit('custom currency symbols',symbolLimit);
+        patch.economy.currencySymbols=symbols;
+        const selected=String(patch.economy.currencySymbol||'').trim();
+        patch.economy.currencySymbol=selected==='₵'||symbols.includes(selected)?selected:(symbols[0]||'₵');
+      }else if(Object.prototype.hasOwnProperty.call(patch.economy,'currencySymbol')){
+        const selected=String(patch.economy.currencySymbol||'').trim();
+        const existing=Array.isArray(current.economy?.currencySymbols)?current.economy.currencySymbols:[];
+        if(selected!=='₵'&&!existing.includes(selected)){
+          return res.status(400).json({success:false,error:'Choose an active symbol from your saved custom currency symbols.'});
+        }
+        patch.economy.currencySymbol=selected||'₵';
+      }
+      if(policy.tier==='pro'&&Object.prototype.hasOwnProperty.call(patch.economy,'workCooldownHours')){
+        const hours=Number(patch.economy.workCooldownHours);
+        if(!Number.isFinite(hours)||hours<1||hours>168)return res.status(400).json({success:false,error:'Pro work cooldown must be between 1 and 168 hours.'});
+        patch.economy.workCooldownHours=hours;
+      }else{
+        // Premium has a fixed 12-hour cooldown; Free has a fixed 24-hour cooldown.
+        delete patch.economy.workCooldownHours;
+      }
+    }
+  }
   // Subscription fields are owned by the Owner Console / payment verification only.
   delete patch.tier;delete patch.tierEndDate;delete patch.tierDurationMonths;delete patch.planPolicy;
   if(patch.plugins&&typeof patch.plugins==='object'&&!Array.isArray(patch.plugins)){
