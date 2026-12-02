@@ -7039,11 +7039,10 @@ app.post("/api/config/:guildId", async (req, res, next) => {
     guildConfig.spideySuite = guildConfig.spideySuite || {};
     const suiteEconomy = guildConfig.spideySuite.economy || {};
     const settings = guildConfig.economySettings || {};
-    suiteEconomy.currency = policy.economyCustomCurrency
-      ? String((settings.currencySymbol || '₵')+' '+(settings.currencyName || 'Credits')).trim()
-      : 'coins';
-    suiteEconomy.currencyName = policy.economyCustomCurrency ? (settings.currencyName || 'Credits') : 'Coins';
-    suiteEconomy.currencySymbol = policy.economyCustomCurrency ? (settings.currencySymbol || '₵') : '';
+    const currencyName = String(settings.currencyName || 'Web Fluid').trim() || 'Web Fluid';
+    suiteEconomy.currency = currencyName;
+    suiteEconomy.currencyName = currencyName;
+    suiteEconomy.currencySymbol = policy.economyCustomCurrency ? (settings.currencySymbol || '₵') : '₵';
     guildConfig.spideySuite.economy = suiteEconomy;
   }
   fs.writeFileSync('config.json', JSON.stringify(config, null, 2));
