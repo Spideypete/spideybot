@@ -7037,13 +7037,33 @@ app.post("/api/config/:guildId", async (req, res, next) => {
   }
   if (req.body && (req.body.economySettings || req.body.economy)) {
     guildConfig.spideySuite = guildConfig.spideySuite || {};
-    const suiteEconomy = guildConfig.spideySuite.economy || {};
+    const existingSuiteEconomy = guildConfig.spideySuite.economy || {};
+    const incomingEconomy = req.body.economy && typeof req.body.economy === 'object'
+      ? req.body.economy
+      : {};
     const settings = guildConfig.economySettings || {};
-    const currencyName = String(settings.currencyName || 'Web Fluid').trim() || 'Web Fluid';
-    suiteEconomy.currency = currencyName;
-    suiteEconomy.currencyName = currencyName;
-    suiteEconomy.currencySymbol = policy.economyCustomCurrency ? (settings.currencySymbol || '₵') : '₵';
-    guildConfig.spideySuite.economy = suiteEconomy;
+    // The current dashboard economy panel saves its currency name as economy.currency.
+    // Older settings panels use economySettings.currencyName. Keep both paths in sync
+    // with the economy object read by slash/prefix commands, without replacing balances.
+    const requestedCurrencyName = incomingEconomy.currencyName
+      || incomingEconomy.currency
+      || settings.currencyName
+      || existingSuiteEconomy.currencyName
+      || existingSuiteEconomy.currency
+      || 'Web Fluid';
+    const currencyName = policy.economyCustomCurrency
+      ? (String(requestedCurrencyName).trim() || 'Web Fluid')
+      : 'Web Fluid';
+    const currencySymbol = policy.economyCustomCurrency
+      ? (String(incomingEconomy.currencySymbol || settings.currencySymbol || existingSuiteEconomy.currencySymbol || '₵').trim() || '₵')
+      : '₵';
+    guildConfig.spideySuite.economy = {
+      ...existingSuiteEconomy,
+      ...incomingEconomy,
+      currency: currencyName,
+      currencyName,
+      currencySymbol
+    };
   }
   fs.writeFileSync('config.json', JSON.stringify(config, null, 2));
   
