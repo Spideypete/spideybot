@@ -1,0 +1,34 @@
+name: Repair economy PR lockfile
+
+on:
+  push:
+    branches:
+      - fix/economy-work-currency-plans
+
+permissions:
+  contents: write
+
+jobs:
+  sync-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/economy-work-currency-plans
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Regenerate the missing lockfile entries
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit the synchronized lockfile
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Fix missing better-sqlite3 lockfile entries"
+          git push origin HEAD:fix/economy-work-currency-plans
