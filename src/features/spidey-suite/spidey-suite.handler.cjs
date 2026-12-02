@@ -18,7 +18,7 @@ const ticketRuntime=require('../tickets/ticketing.runtime.cjs');
 const customSlashRuntime=require('../custom-commands/custom-slash-runtime.cjs');
 const reactionRolesService=require('../reaction-roles/reaction-roles.service.cjs');
 const fmt=n=>new Intl.NumberFormat().format(Math.max(0,n||0));
-const currencyText=(guildId,economy,amount)=>{const tier=subscriptionManager.getGuildPlanPolicy(guildId).tier;const symbol=tier==='free'?'₵':String(economy?.currencySymbol||'₵').slice(0,8);const name=String(economy?.currency||'Web Fluid').trim()||'Web Fluid';return symbol+fmt(amount)+' '+name;};
+const currencyText=(guildId,economy,amount)=>{const tier=subscriptionManager.getGuildPlanPolicy(guildId).tier;const symbol=tier==='free'?'₵':String(economy?.currencySymbol||'₵').slice(0,8);const configuredName=String(economy?.currencyName||economy?.currency||'Web Fluid').trim();const cleanedName=configuredName.startsWith(symbol+' ')?configuredName.slice(symbol.length).trim():configuredName;const name=['coins','coin','credits','credit'].includes(cleanedName.toLowerCase())?'Web Fluid':(cleanedName||'Web Fluid');return symbol+fmt(amount)+' '+name;};
 const workCooldownMs=(tier,economy)=>subscriptionManager.getEconomyWorkCooldownMs(tier,economy?.workCooldownHours);
 const workCooldownReply=(last,cooldown)=>'⏳ You have already worked. You can work again <t:'+Math.ceil((last+cooldown)/1000)+':R>.';
 const isAdmin=i=>!!i.member?.permissions?.has(PermissionFlagsBits.Administrator);
@@ -517,7 +517,7 @@ async function execute(i,ctx){
     const cfg=svc.get(i.guild.id),economy=cfg.economy;economy.users=economy.users||{};const defaults={cash:0,bank:0,daily:0,work:0,inventory:[],pet:null},from=economy.users[i.user.id]||(economy.users[i.user.id]={...defaults}),to=economy.users[target.id]||(economy.users[target.id]={...defaults});
     if(from.cash<amount){await i.reply({content:'You do not have enough cash for that payment.',ephemeral:true});return true;}
     from.cash-=amount;to.cash+=amount;svc.save(i.guild.id,{economy});
-    await i.reply('💸 '+i.user.toString()+' paid '+target.toString()+' **'+fmt(amount)+'** '+String(economy.currency||'coins')+'.');
+    await i.reply('💸 '+i.user.toString()+' paid '+target.toString()+' **'+currencyText(i.guild.id,economy,amount)+'**.');
     return true;
   }
   if(commandRoot==='remind'){
@@ -707,7 +707,7 @@ async function execute(i,ctx){
       if(n==='shop'){return i.reply((e.shop||[]).map(x=>'• '+x.name+' — '+fmt(x.price)).join('\n')||'Shop is empty.');}
       if(n==='buy'){const item=(e.shop||[]).find(x=>x.name.toLowerCase()===i.options.getString('item').toLowerCase());if(!item)return i.reply('❌ Item not found.');if(me.cash<item.price)return i.reply('❌ Not enough cash.');me.cash-=item.price;me.inventory.push(item.name);svc.save(i.guild.id,{economy:e});return i.reply('🛒 Bought '+item.name+'.');}
       if(n==='give'){const to=i.options.getUser('user');if(to.id===i.user.id||me.cash<amount)return i.reply('❌ Invalid target or insufficient cash.');const t=svc.balance(i.guild.id,to.id);me.cash-=amount;t.cash+=amount;svc.save(i.guild.id,{economy:e});return i.reply('💸 Sent '+currencyText(i.guild.id,e,amount)+' to '+to+'.');}
-      if(n==='rob'||n==='crime'){const x=10+Math.floor(Math.random()*91);if(Math.random()<0.55){me.cash+=x;svc.save(i.guild.id,{economy:e});return i.reply('💰 Success: +'+x+' '+e.currency+'.');}me.cash=Math.max(0,me.cash-Math.ceil(x/2));svc.save(i.guild.id,{economy:e});return i.reply('🚨 Failed and lost some cash.');}
+      if(n==='rob'||n==='crime'){const x=10+Math.floor(Math.random()*91);if(Math.random()<0.55){me.cash+=x;svc.save(i.guild.id,{economy:e});return i.reply('💰 Success: +'+currencyText(i.guild.id,e,x)+'.');}me.cash=Math.max(0,me.cash-Math.ceil(x/2));svc.save(i.guild.id,{economy:e});return i.reply('🚨 Failed and lost some cash.');}
       if(n==='pet'){const name=i.options.getString('name');if(name){me.pet=name;svc.save(i.guild.id,{economy:e});return i.reply('🐾 Pet set to '+name+'.');}return i.reply('🐾 Pet: '+(me.pet||'None'));}
     }
 
