@@ -1352,7 +1352,7 @@ function registerSpideyHandlers(client){
           const suspicious=['free-nitro','nitro-free','gift-discord','steamcommunity','robux-free','discordapp.com/invite','bit.ly/discord'];
           if(urls.some(raw=>{let host='';try{host=new URL(raw).hostname.toLowerCase();}catch{}return suspicious.some(x=>raw.toLowerCase().includes(x))||blockedDomains.some(x=>host===x||host.endsWith('.'+x));}))reason='Suspicious or blocked link';
         }
-        const term=!isWhitelisted&&!reason?findAutoModTerm(content,c):null;
+        const term=!isWhitelisted&&!reason&&content.length?findAutoModTerm(content,c):null;
         if(!reason&&term)reason='Blocked keyword matched';
         if(!isWhitelisted&&!reason&&a.massMention!==false){
           const count=(msg.mentions.users.size||0)+(msg.mentions.roles.size||0)+(msg.mentions.everyone?1:0);
@@ -1362,7 +1362,7 @@ function registerSpideyHandlers(client){
           const letters=content.match(/[A-Za-z]/g)||[],upper=content.match(/[A-Z]/g)||[];
           if(letters.length>=12&&upper.length/letters.length>=0.8)reason='Excessive capitalisation';
         }
-        if(!isWhitelisted&&!reason&&a.antiDuplicate){
+        if(!isWhitelisted&&!reason&&content.length&&a.antiDuplicate){
           const repeated=autoModRepeat.get(key);
           if(repeated&&repeated.content===normalizeText(content)&&now-repeated.at<30000)reason='Repeated identical message';
           autoModRepeat.set(key,{content:normalizeText(content),at:now});

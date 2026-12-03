@@ -519,10 +519,14 @@ function initialize(client) {
     const config = getServerGuardConfig(message.guild.id);
     
     if (message.member && !message.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      // Metadata-based protections remain active without Message Content.
       handleAntiSpam(message, client);
-      handleLinkScanning(message, client);
       handleRateLimiting(message, client);
-      handleProfanityFilter(message, client);
+      // Link and profanity scanning require arbitrary message text.
+      if (typeof message.content === 'string' && message.content.length > 0) {
+        handleLinkScanning(message, client);
+        handleProfanityFilter(message, client);
+      }
     }
   });
   
