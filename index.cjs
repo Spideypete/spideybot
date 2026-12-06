@@ -472,6 +472,36 @@ app.use((req, res, next) => {
 
 app.set('trust proxy', true);
 
+// Social-preview crawlers must be able to fetch the canonical homepage and its preview image.
+// Serve these two public assets before the application rate limiter so shared crawler IPs
+// cannot receive a 429 due to unrelated traffic. No alternate HTML is generated here.
+app.use((req, res, next) => {
+  const userAgent = String(req.get('user-agent') || '');
+  const isPreviewCrawler = /discordbot|discord-link-embed|twitterbot|facebookexternalhit|slackbot|telegrambot|whatsapp|linkedinbot|embedly|quora link preview|pinterest/i.test(userAgent);
+  if (!isPreviewCrawler || req.method !== 'GET') return next();
+
+  if (req.path === '/' || req.path === '/index.html') {
+    console.log('[LINK_PREVIEW_FETCH]', 'crawler=', userAgent, 'path=', req.path);
+    res.set({
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
+      'X-Robots-Tag': 'index, follow'
+    });
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  }
+
+  if (req.path === '/assets/spidey-banner.png') {
+    console.log('[LINK_PREVIEW_FETCH]', 'crawler=', userAgent, 'path=', req.path);
+    res.set({
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    return res.type('png').sendFile(path.join(publicDir, 'assets', 'spidey-banner.png'));
+  }
+
+  return next();
+});
+
 // ============== SECURITY MIDDLEWARE ==============
 app.use(securityHeadersMiddleware);
 const rateLimiter = new RateLimiter(500, 60000); // 500 requests per minute
