@@ -9500,6 +9500,7 @@ app.get("/api/dashboard/server-statistics", async (req, res) => {
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
   if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  if (!subscriptionManager.checkEntitlement(guildId, "analytics")) return res.status(403).json({ error: "Advanced Analytics requires the SpideyBot Pro plan.", requiredTier: "pro", currentTier: subscriptionManager.getGuildTier(guildId), upgradeUrl: "/premium" });
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return res.status(404).json({ error: "SPIDEY BOT is not connected to this server" });
   try {
