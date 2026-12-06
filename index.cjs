@@ -9504,7 +9504,6 @@ app.get("/api/dashboard/server-statistics", async (req, res) => {
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
   if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
-  if (!subscriptionManager.checkEntitlement(guildId, "analytics")) return res.status(403).json({ error: "Advanced Analytics requires the SpideyBot Pro plan.", requiredTier: "pro", currentTier: subscriptionManager.getGuildTier(guildId), upgradeUrl: "/premium" });
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return res.status(404).json({ error: "SPIDEY BOT is not connected to this server" });
   try {
@@ -9522,6 +9521,36 @@ app.get("/api/dashboard/server-statistics", async (req, res) => {
   } catch (error) {
     console.error("[server-statistics] statistics endpoint failed:", error);
     res.status(500).json({ error: "Could not load server statistics" });
+  }
+});
+
+
+app.get("/api/dashboard/advanced-analytics", async (req, res) => {
+  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+  const guildId = String(req.query.guildId || "");
+  if (!guildId) return res.status(400).json({ error: "Missing guildId" });
+  if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  if (!subscriptionManager.checkEntitlement(guildId, "analytics")) return res.status(403).json({ error: "Advanced Analytics requires the SpideyBot Pro plan.", requiredTier: "pro", currentTier: subscriptionManager.getGuildTier(guildId), upgradeUrl: "/premium" });
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return res.status(404).json({ error: "SPIDEY BOT is not connected to this server" });
+  try {
+    const tracked = serverStatistics.getGuildStats(guildId);
+    const total = values => (Array.isArray(values) ? values : []).reduce((sum, value) => sum + Number(value || 0), 0);
+    res.json({
+      serverName: guild.name,
+      memberCount: guild.memberCount ?? guild.members.cache.size,
+      messagesThisMonth: tracked.messagesThisMonth,
+      joinsThisMonth: tracked.joinsThisMonth,
+      leavesThisMonth: tracked.leavesThisMonth,
+      joinLabels: tracked.joinLabels,
+      messagesThisMonthTotal: total(tracked.messagesThisMonth),
+      joinsThisMonthTotal: total(tracked.joinsThisMonth),
+      leavesThisMonthTotal: total(tracked.leavesThisMonth),
+      trackingSince: tracked.trackingSince
+    });
+  } catch (error) {
+    console.error("[server-statistics] advanced analytics endpoint failed:", error);
+    res.status(500).json({ error: "Could not load advanced analytics" });
   }
 });
 
