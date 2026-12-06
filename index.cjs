@@ -569,7 +569,10 @@ app.use((req, res, next) => {
   let relativePath;
   try { relativePath = decodeURIComponent(req.path === '/' ? '/index.html' : req.path); }
   catch (_) { return next(); }
-  const roots = [distDir, publicDir];
+  // Public HTML is the source of truth. dist/ can contain stale build artifacts
+  // when Railway starts the app without running the build script; serving dist
+  // first caused the old homepage (without Open Graph tags) to shadow public/index.html.
+  const roots = [publicDir, distDir];
   const candidate = roots.map(root => path.resolve(root, '.' + relativePath)).find(file => {
     const allowed = roots.some(root => file === path.resolve(root) || file.startsWith(path.resolve(root) + path.sep));
     return allowed && fs.existsSync(file) && fs.statSync(file).isFile();
