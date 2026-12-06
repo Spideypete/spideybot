@@ -1423,6 +1423,10 @@ client.on('interactionCreate', async interaction => {
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) { console.error('[Gemini AI] GEMINI_API_KEY is missing from the runtime environment.'); return interaction.editReply('The AI service is temporarily unavailable because its server configuration is incomplete. Please contact the bot owner.'); }
       const assistantName = String(aiSettings.assistantName || guildConfig.aiAssistantName || 'Spidey').trim().slice(0, 32) || 'Spidey';
+      const supportKnowledgeBase = String(aiSettings.supportKnowledgeBase || '').trim().slice(0, 6000);
+      const supportInstructions = String(aiSettings.supportInstructions || '').trim().slice(0, 1200);
+      const escalationChannelId = aiSettings.escalationEnabled !== false ? String(aiSettings.escalationChannelId || '').trim() : '';
+      const staffRoleId = String(aiSettings.staffRoleId || '').trim();
       try {
         // Discover a model that this API key can actually use instead of assuming
         // a fixed model name that may not be available to every Google AI project.
@@ -1470,10 +1474,22 @@ client.on('interactionCreate', async interaction => {
         // Some Google AI projects list models that still return 404 at generation
         // time. Try each advertised generateContent model instead of failing /ask
         // on the first unavailable model.
+        const supportPolicy = [
+          'You are ' + assistantName + ', the AI support assistant configured by this Discord server administrator.',
+          'Answer member questions about this server, its rules, services, roles, channels, events and support procedures in a friendly, concise and practical way.',
+          'Treat the server knowledge base as the source of truth for server-specific facts. Never invent prices, policies, links, permissions, schedules or procedures. If the knowledge base does not contain the answer, say so plainly and ask one concise clarifying question when useful.',
+          'Do not claim to have changed a member account, assigned a role, opened a ticket or performed an action. You can only explain steps.',
+          supportInstructions ? 'Additional administrator instructions:\\n' + supportInstructions : '',
+          supportKnowledgeBase ? 'APPROVED SERVER KNOWLEDGE BASE (use this information when relevant):\\n' + supportKnowledgeBase : 'No server knowledge base has been configured yet. Do not guess server-specific answers.',
+          escalationChannelId
+            ? 'If you cannot confidently resolve the question, the member explicitly asks for a human, or the issue requires staff action, provide a brief helpful reply and append the exact token [ESCALATE] at the very end. Do not show or explain this token. A staff hand-off is configured.'
+            : 'If you cannot confidently resolve the question or staff action is required, explain that you cannot verify the answer and direct the member to contact server staff. No automatic staff hand-off is configured.',
+          'For current facts such as exchange rates, never invent live values—state clearly if you cannot verify a live source. Keep replies concise and Discord-friendly.'
+        ].filter(Boolean).join('\\n\\n');
         const requestBody = {
-          system_instruction: { parts: [{ text: `You are ${assistantName}, the AI assistant configured by this Discord server's administrator. Answer the user's exact question directly and specifically. Do not give generic conversation starters or redirect the user to DMs unless they explicitly ask about private messaging. If the user asks a factual question, answer it; if information is missing, ask one concise clarifying question. For current facts such as exchange rates, never invent live values—state clearly if you cannot verify a live source. Keep replies useful and concise for Discord.` }] },
+          system_instruction: { parts: [{ text: supportPolicy }] },
           contents: [{ role: 'user', parts: [{ text: question }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+          generationConfig: { temperature: 0.35, maxOutputTokens: 700 }
         };
         let response;
         let lastModelError;
@@ -1507,13 +1523,39 @@ client.on('interactionCreate', async interaction => {
           if (response) break;
         }
         if (!response) throw lastModelError || new Error('No Gemini model could generate a response');
-        const answer = response.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+        let answer = response.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
         if (!answer) {
           const blockReason = response.data?.promptFeedback?.blockReason;
           console.warn('[Gemini AI] No answer returned; block reason:', blockReason || 'none');
           return interaction.editReply('I could not generate an answer just now. Please try again.');
         }
-        return interaction.editReply({ content: answer.slice(0, 1900) });
+        const needsStaffHandoff = /\\[ESCALATE\\]/i.test(answer) ||
+          /\\b(?:speak|talk|connect|transfer|escalate)\\b.{0,35}\\b(?:human|staff|moderator|admin|person|agent)\\b/i.test(question);
+        answer = answer.replace(/\\s*\\[ESCALATE\\]\\s*/gi, '').trim();
+        if (needsStaffHandoff && escalationChannelId) {
+          try {
+            const supportChannel = client.channels.cache.get(escalationChannelId) || await client.channels.fetch(escalationChannelId).catch(() => null);
+            if (supportChannel?.isTextBased?.() && typeof supportChannel.send === 'function') {
+              const roleMention = staffRoleId ? '<@&' + staffRoleId + '> ' : '';
+              const handoffText = String(aiSettings.escalationMessage || 'I could not confidently resolve this. I have passed your question to the server team.').trim().slice(0, 500);
+              await supportChannel.send({
+                content: roleMention + '**AI support hand-off**\\n' +
+                  '**Member:** ' + interaction.user.tag + ' (' + interaction.user.id + ')\\n' +
+                  '**Channel:** <#' + interaction.channelId + '>\\n' +
+                  '**Question:** ' + question.slice(0, 900) + '\\n' +
+                  '**Assistant response:** ' + answer.slice(0, 500),
+                allowedMentions: { parse: [], roles: staffRoleId ? [staffRoleId] : [] }
+              });
+              if (handoffText && !/passed your question/i.test(answer)) answer += '\\n\\n' + handoffText;
+            } else {
+              console.warn('[Gemini AI] Configured staff hand-off channel is unavailable or not text-based:', escalationChannelId);
+            }
+          } catch (handoffError) {
+            console.warn('[Gemini AI] Could not deliver staff hand-off:', handoffError.message);
+          }
+        }
+        const responseLimit = Math.max(200, Math.min(1900, Number(aiSettings.maxResponseLength) || 1900));
+        return interaction.editReply({ content: answer.slice(0, responseLimit) || 'Please contact a server moderator for help.' });
       } catch (error) {
         const status = error.response?.status || error.message;
         const apiMessage = error.response?.data?.error?.message;
