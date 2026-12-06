@@ -1279,7 +1279,7 @@ function addSidebarGroup(name,items,groupConfig){
    b.type='button';
    if(item.section){
      b.dataset.section=item.section;
-     b.innerHTML='<span class="icon">'+icon(item.icon||'')+'</span>'+esc(item.label);
+     b.innerHTML='<span class="icon">'+icon(item.icon||'')+'</span>'+esc(item.label)+(item.badge?'<span class="sidebar-tier-badge is-locked">'+esc(item.badge)+'</span>':'');
      b.onclick=item.onClick;
    }else{
      const f=item.feature;
@@ -1305,7 +1305,7 @@ async function buildNavigation(){
  addSidebarGroup('Main',[
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
-   {section:'advancedAnalytics',label:'Advanced Analytics · PRO',icon:'chart-line-up',onClick:()=>select('advancedAnalytics')},
+   {section:'advancedAnalytics',label:'Advanced Analytics',badge:'PRO',icon:'chart-line-up',onClick:()=>select('advancedAnalytics')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
  ],c);
  FEATURES.forEach(group=>{
