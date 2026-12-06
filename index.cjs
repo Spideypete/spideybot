@@ -7757,6 +7757,13 @@ adminConfigs.forEach(configName => {
     // The Advanced Welcome Designer is a Pro entitlement. Preserve any previously
     // saved Pro-only fields when a subscription expires or a lower-tier admin saves basics.
     if (configName === 'server-messages' && planForSave.tier !== 'pro') {
+      // Banner image URLs are Pro-only; retain any saved banners if the server downgrades.
+      for (const key of ['welcomeBanner','goodbyeBanner']) {
+        if (Object.prototype.hasOwnProperty.call(incoming, key)) {
+          if (Object.prototype.hasOwnProperty.call(existingPanelConfig, key)) incoming[key] = existingPanelConfig[key];
+          else delete incoming[key];
+        }
+      }
       for (const key of ['welcomeEmbed','goodbyeEmbed']) {
         if (!incoming[key] || typeof incoming[key] !== 'object') continue;
         const previous = existingPanelConfig[key] && typeof existingPanelConfig[key] === 'object' ? existingPanelConfig[key] : {};
