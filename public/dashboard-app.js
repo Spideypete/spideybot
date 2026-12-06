@@ -1345,7 +1345,7 @@ async function renderAdvancedAnalytics(id){
       chart('Member joins','New members each day',data.joinsThisMonth,'var(--purple)')+
       chart('Member departures','Members leaving each day',data.leavesThisMonth,'var(--petrol)')+
     '</div>'+
-    '<div class="card panel section"><div class="panel-title">Data coverage</div><div class="panel-sub">Tracking began '+esc(data.trackingSince?new Date(data.trackingSince).toLocaleString():'when analytics tracking was enabled'). This dashboard does not invent historical activity.</div><div class="activity section"><div class="activity-row"><div class="activity-main"><strong>Historical accuracy</strong><span>Daily counts are available from the date tracking began. Older message, join and departure history is not reconstructed.</span></div></div></div></div>';
+    '<div class="card panel section"><div class="panel-title">Data coverage</div><div class="panel-sub">Tracking began '+esc(data.trackingSince?new Date(data.trackingSince).toLocaleString() :'when analytics tracking was enabled')+'. This dashboard does not invent historical activity.</div>'<div class="activity section"><div class="activity-row"><div class="activity-main"><strong>Historical accuracy</strong><span>Daily counts are available from the date tracking began. Older message, join and departure history is not reconstructed.</span></div></div></div></div>';
 }
 
 async function renderStatistics(id){
