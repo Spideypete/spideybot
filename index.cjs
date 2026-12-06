@@ -25,6 +25,7 @@ const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const serverStatistics = require("./services/server-statistics.cjs");
 const serverStatChannels = require("./services/server-stat-channels.cjs");
+const automationRuntime = require("./src/features/automation/automation.service.cjs");
 require("dotenv").config();
 console.log("[DEBUG] Dotenv loaded, env vars:");
 console.log("[DEBUG] TOKEN:", process.env.TOKEN ? "set" : "NOT SET");
@@ -10699,6 +10700,7 @@ client.once('clientReady', () => {
 
   console.log('🔧 Registering unified command/event handlers...');
   try { registerSpideyHandlers(client); console.log('✅ Core command/event handlers registered'); } catch (err) { console.error('❌ Failed to register core command/event handlers:', err.message); }
+  try { automationRuntime.register(client); console.log('✅ Pro Automation Builder event handlers registered'); } catch (err) { console.error('❌ Failed to register automation handlers:', err.message); }
 
 
 });

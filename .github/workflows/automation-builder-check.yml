@@ -1,0 +1,33 @@
+name: Automation Builder checks
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'src/features/automation/**'
+      - 'public/automation-builder.js'
+      - 'public/dashboard-app.js'
+      - 'services/subscription.manager.js'
+      - 'src/routes/features.js'
+      - 'index.cjs'
+      - 'test/automation.service.test.cjs'
+      - '.github/workflows/automation-builder-check.yml'
+
+jobs:
+  automation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --check index.cjs
+      - run: node --check src/features/automation/automation.service.cjs
+      - run: node --check src/features/automation/automation.routes.cjs
+      - run: node --check services/subscription.manager.js
+      - run: node --check src/routes/features.js
+      - run: node --check public/automation-builder.js
+      - run: node --check public/dashboard-app.js
+      - run: node --test test/automation.service.test.cjs

@@ -1,3 +1,4 @@
+import { renderAutomationBuilder } from './automation-builder.js';
 
 // Right-side toast notifications, replacing blocking browser alert popups.
 (function installSpideyToasts(){
@@ -1306,6 +1307,7 @@ async function buildNavigation(){
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
    {section:'advancedAnalytics',label:'Advanced Analytics',badge:'PRO',icon:'chart-line-up',onClick:()=>select('advancedAnalytics')},
+   {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
  ],c);
  FEATURES.forEach(group=>{
@@ -1451,6 +1453,22 @@ async function select(section){
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
  const id=guildId();
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
+ if(section==='automation'){
+   try{
+     const c=await load(id);
+     if(effectiveTier(c)!=='pro'){
+       overview.hidden=true;workspace.hidden=false;title.textContent='Automation Builder';description.textContent='Create multi-step workflows for your server.';
+       body.innerHTML=card('Automation Builder is a Pro feature','Upgrade this server to Pro to build and run custom automations.','<div class="plan-lock-card gold"><div class="plan-lock-icon">⚙️</div><h3>Unlock Automation Builder</h3><p>Automate member joins, departures and keyword-based messages with role and message actions.</p><button type="button" class="primary" id="automationUpgradeBtn">View Pro plans</button></div>');
+       document.getElementById('automationUpgradeBtn')?.addEventListener('click',()=>select('premium'));
+       return;
+     }
+     await renderAutomationBuilder({id,api,esc,card,body,overview,workspace,title,description,guildDropdownOptions});
+   }catch(err){
+     console.error('[dashboard] automation builder failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Automation Builder';description.textContent='Pro automation workflows';
+     body.innerHTML=card('Automation Builder unavailable','Could not load automation workflows.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');
+   }
+   return;
+ }
  if(section==='advancedAnalytics'){
    try{
      const c=await load(id);
