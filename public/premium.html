@@ -653,7 +653,7 @@
             const guildIds = Array.from(selectedBundleServerIds);
             if (guildIds.length < 2) return;
             const total = pricing.pro[currentPeriod] * guildIds.length;
-            const message = 'Purchase Pro for ' + guildIds.length + ' servers for ' + currentPeriod + ' month(s)?\\n\\nTotal: 
+            const message = 'Purchase Pro for ' + guildIds.length + ' servers for ' + currentPeriod + ' month(s)?\nTotal: 
             const urlParams = new URLSearchParams(window.location.search);
             
             if (urlParams.get('success') === 'true') {
@@ -769,7 +769,7 @@
 })();
 </script>
 </body>
-</html> + total.toFixed(2) + ' USD\\nPer server: 
+</html> + total.toFixed(2) + ' USD\nPer server: 
             const urlParams = new URLSearchParams(window.location.search);
             
             if (urlParams.get('success') === 'true') {
@@ -885,7 +885,7 @@
 })();
 </script>
 </body>
-</html> + pricing.pro[currentPeriod].toFixed(2) + '\\n\\nPayment will be processed via PayPal. Existing single-server prices are unchanged.';
+</html> + pricing.pro[currentPeriod].toFixed(2) + '\nPayment will be processed via PayPal. Existing prices are unchanged.';
             if (!confirm(message)) return;
             try {
                 document.body.style.cursor = 'wait';
@@ -897,9 +897,7 @@
                 });
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'Could not create bundle checkout.');
-                localStorage.setItem('pendingPayPalBundleOrder', JSON.stringify({
-                    orderId: result.orderId, guildIds, durationMonths: currentPeriod
-                }));
+                localStorage.setItem('pendingPayPalBundleOrder', JSON.stringify({ orderId: result.orderId, guildIds, durationMonths: currentPeriod }));
                 window.location.href = result.approvalUrl;
             } catch (error) {
                 alert('Bundle checkout error: ' + error.message);
