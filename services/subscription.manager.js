@@ -231,17 +231,22 @@ function getGuildEntitlements(guildId) {
 }
 
 function getTierFeatures(tier) {
+  const normalizedTier = ['free', 'premium', 'pro'].includes(String(tier || '').toLowerCase())
+    ? String(tier).toLowerCase()
+    : 'free';
   const toggles = getFeatureToggles();
   const features = {};
   
   for (const [feature, tiers] of Object.entries(toggles)) {
-    if (tiers[tier] === true || tiers[tier] === Infinity) {
+    if (tiers[normalizedTier] === true || tiers[normalizedTier] === Infinity) {
       features[feature] = true;
-    } else if (typeof tiers[tier] === 'number') {
-      features[feature] = tiers[tier];
+    } else if (typeof tiers[normalizedTier] === 'number') {
+      features[feature] = tiers[normalizedTier];
     }
   }
-  
+  // The Automation Builder is a contractual Pro entitlement. A legacy
+  // global feature-toggle override must never unlock it for Free/Premium.
+  features.automation = normalizedTier === 'pro';
   return features;
 }
 
