@@ -1583,6 +1583,10 @@ client.on("messageCreate", message => {
   try { serverStatistics.trackMessage(message); }
   catch (error) { console.error("[server-statistics] message tracking failed:", error.message); }
 });
+client.on("guildMemberRemove", member => {
+  try { serverStatistics.trackLeave(member); }
+  catch (error) { console.error("[server-statistics] leave tracking failed:", error.message); }
+});
 client.on("guildMemberAdd", async member => {
   try { serverStatistics.trackJoin(member); }
   catch (error) { console.error("[server-statistics] join tracking failed:", error.message); }
