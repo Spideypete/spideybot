@@ -750,7 +750,7 @@ const DEFAULT_FEATURE_TOGGLES = {
   fullServerGuard: { free: false, premium: true, pro: true },
   analytics: { free: false, premium: true, pro: true },
   inviteTracking: { free: false, premium: true, pro: true },
-  automation: { free: false, premium: true, pro: true }
+  automation: { free: false, premium: false, pro: true }
 };
 
 function getFeatureToggles() {
