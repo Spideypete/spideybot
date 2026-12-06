@@ -543,6 +543,71 @@ async function renderDebilInspiredPanel(id,f,c){
  const periods=[{months:1,label:'Monthly'},{months:3,label:'3 Months'},{months:6,label:'6 Months'},{months:12,label:'Yearly'}];
  let selectedPeriod=1;
  const money=n=>'$'+Number(n).toFixed(2);
+ let bundleServers=[];
+ const selectedBundleServerIds=new Set();
+ let bundleLoadStarted=false;
+ const renderBundleServers=()=>{
+  const list=body.querySelector('#bundleServerList');
+  const status=body.querySelector('#bundleStatus');
+  if(!list)return;
+  if(!bundleServers.length){
+   list.innerHTML='<p class="mention-help">No eligible servers found. Make sure Spidey Bot is installed in at least two Discord servers you manage.</p>';
+   return;
+  }
+  list.innerHTML=bundleServers.map(server=>{
+   const sid=String(server.id||'');
+   const safeName=esc(server.name||'Discord server');
+   const checked=selectedBundleServerIds.has(sid)?' checked':'';
+   const tier=esc(String(server.tier||'free').toUpperCase());
+   return '<label class="bundle-server-option"><input type="checkbox" data-bundle-server="'+esc(sid)+'"'+checked+'><span><strong>'+safeName+'</strong><small>Current plan: '+tier+'</small></span></label>';
+  }).join('');
+  list.querySelectorAll('[data-bundle-server]').forEach(input=>input.addEventListener('change',()=>{
+   const sid=input.dataset.bundleServer;
+   if(input.checked){
+    if(selectedBundleServerIds.size>=10){input.checked=false;alert('A Pro bundle can include up to 10 servers.');return;}
+    selectedBundleServerIds.add(sid);
+   }else selectedBundleServerIds.delete(sid);
+   updateBundleTotal();
+  }));
+  updateBundleTotal();
+ };
+ const updateBundleTotal=()=>{
+  const count=selectedBundleServerIds.size;
+  const total=pricing.pro[selectedPeriod]*count;
+  const totalEl=body.querySelector('#bundleTotal');
+  const detailEl=body.querySelector('#bundlePerServer');
+  const buy=body.querySelector('#bundleBuyButton');
+  if(totalEl)totalEl.textContent=count<2?'Select at least 2 servers':money(total)+' total';
+  if(detailEl)detailEl.textContent=count>=2?money(pricing.pro[selectedPeriod])+' per server · '+count+' servers · '+selectedPeriod+' month'+(selectedPeriod===1?'':'s'):'Uses the existing Pro price per server. No pricing changes or bundle discount.';
+  if(buy)buy.disabled=count<2;
+ };
+ const loadBundleServers=async()=>{
+  const list=body.querySelector('#bundleServerList');
+  if(list)list.innerHTML='<p class="mention-help">Loading eligible Discord servers…</p>';
+  try{
+   const response=await fetch('/api/paypal/bundle-servers',{credentials:'include'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||'Sign in with Discord to load your servers.');
+   bundleServers=Array.isArray(data.servers)?data.servers:[];
+   renderBundleServers();
+  }catch(error){
+   if(list)list.innerHTML='<p class="mention-help">'+esc(error.message||'Could not load eligible servers.')+'</p>';
+  }
+ };
+ const checkoutBundle=async button=>{
+  const guildIds=Array.from(selectedBundleServerIds);
+  if(guildIds.length<2||guildIds.length>10)return;
+  const perServer=pricing.pro[selectedPeriod],total=perServer*guildIds.length;
+  if(!confirm('Purchase Pro for '+guildIds.length+' servers for '+selectedPeriod+' month'+(selectedPeriod===1?'':'s')+'?\nTotal: '+money(total)+' USD\nPer server: '+money(perServer)+'\nExisting Pro pricing is unchanged.'))return;
+  const original=button.textContent;button.disabled=true;button.textContent='Connecting to PayPal…';
+  try{
+   const response=await fetch('/api/paypal/create-bundle-order',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({guildIds,durationMonths:selectedPeriod})});
+   const result=await response.json();
+   if(!response.ok||!result.orderId||!result.approvalUrl)throw new Error(result.error||'Could not start bundle checkout.');
+   localStorage.setItem('pendingPayPalBundleOrder',JSON.stringify({orderId:result.orderId,guildIds,durationMonths:selectedPeriod}));
+   window.location.href=result.approvalUrl;
+  }catch(error){alert('Bundle checkout could not start: '+(error.message||String(error)));button.disabled=false;button.textContent=original;}
+ };
  const renderPricing=()=>{
   const months=selectedPeriod;
   const p=pricing.premium[months], pro=pricing.pro[months];
@@ -560,10 +625,23 @@ async function renderDebilInspiredPanel(id,f,c){
    '<article class="pricing-card pricing-free"><div class="pricing-card-head"><h3>Free</h3></div><div class="pricing-price"><strong>$0</strong><span>forever</span></div><p class="pricing-desc">For every server, with no subscription required.</p>'+featureList(freeFeatures)+'<button type="button" class="pricing-pay-button" '+(currentTier==='free'?'disabled':'')+'>'+(currentTier==='free'?'Current plan':'Free plan')+'</button></article>'+
    '<article class="pricing-card pricing-premium '+(currentTier==='premium'?'pricing-current':'')+'"><div class="pricing-card-head"><div class="pricing-plan-title"><img class="pricing-lottie premium-lottie" src="/premium-logo.gif" alt="" loading="eager"><h3>Premium</h3></div></div><div class="pricing-price"><strong>'+money(p)+'</strong><span>/ '+(months===1?'month':months+' months')+'</span></div><p class="pricing-desc">'+money(Number(premiumMonthly))+' per month equivalent</p>'+featureList(premiumFeatures)+'<button type="button" class="pricing-pay-button" '+(currentTier==='premium'?'disabled':'')+' '+(currentTier==='premium'?'':'data-pay-tier="premium"')+'>'+(currentTier==='premium'?'Current plan':'Pay with PayPal')+'</button></article>'+
    '<article class="pricing-card pricing-pro '+(currentTier==='pro'?'pricing-current':'')+'"><div class="pricing-card-head"><div class="pricing-plan-title"><img class="pricing-lottie pro-lottie" src="/pro-logo.gif" alt="" loading="eager"><h3>Pro</h3></div></div><div class="pricing-price"><strong>'+money(pro)+'</strong><span>/ '+(months===1?'month':months+' months')+'</span></div><p class="pricing-desc">'+money(Number(proMonthly))+' per month equivalent</p>'+featureList(proFeatures)+'<button type="button" class="pricing-pay-button" '+(currentTier==='pro'?'disabled':'')+' '+(currentTier==='pro'?'':'data-pay-tier="pro"')+'>'+(currentTier==='pro'?'Current plan':'Pay with PayPal')+'</button></article>'+
-   '</div>'+comparisonTable);
+   '</div>'+
+   '<section class="welcome-message-section bundle-panel" aria-labelledby="bundleTitle"><div class="welcome-section-heading"><div><h3 id="bundleTitle">🔥 Pro Multi-Server Bundle</h3><p>One PayPal checkout to activate Pro across 2–10 eligible Discord servers. Existing Pro pricing stays exactly the same per server.</p></div><span class="plan-requirement-badge">PRO ONLY</span></div>'+
+   '<ul class="bundle-included"><li>Choose 2–10 servers where Spidey Bot is installed and you have access.</li><li>Pay once through PayPal for all selected servers.</li><li>Payment, server access and ownership are verified by the server.</li><li>Pro is activated across every selected server after payment is verified.</li><li>Existing subscription time is extended rather than discarded.</li><li>Normal single-server purchases continue to work unchanged.</li></ul>'+
+   '<p id="bundleStatus" class="mention-help">Choose at least two eligible servers to create a bundle.</p><div id="bundleServerList" class="bundle-server-list"></div>'+
+   '<div class="bundle-total-row"><div><strong id="bundleTotal">Select at least 2 servers</strong><p id="bundlePerServer" class="mention-help">Uses the existing Pro price per server. No bundle discount.</p></div><button type="button" class="primary" id="bundleBuyButton" disabled>Purchase Pro Bundle</button></div></section>'+
+   comparisonTable);
   body.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{selectedPeriod=Number(btn.dataset.period);renderPricing();}));
   body.querySelectorAll('[data-pay-tier]').forEach(btn=>btn.addEventListener('click',()=>checkoutPremium(btn.dataset.payTier,months,btn)));
+  body.querySelector('#bundleBuyButton')?.addEventListener('click',event=>checkoutBundle(event.currentTarget));
+  if(bundleServers.length)renderBundleServers();
+  else if(!bundleLoadStarted){bundleLoadStarted=true;loadBundleServers();}
  };
+ if(!document.getElementById('multi-server-bundle-styles')){
+  const style=document.createElement('style');style.id='multi-server-bundle-styles';
+  style.textContent='.bundle-panel{margin-top:22px}.bundle-server-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin-top:12px}.bundle-server-option{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface);cursor:pointer}.bundle-server-option input{width:17px;height:17px;accent-color:#8b5cf6;flex:0 0 auto}.bundle-server-option span{display:grid;gap:3px;min-width:0}.bundle-server-option strong{font-size:12px;overflow-wrap:anywhere}.bundle-server-option small{font-size:10px;color:var(--muted)}.bundle-included{padding-left:19px;margin:10px 0;color:var(--muted);font-size:11px;line-height:1.8}.bundle-total-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}.bundle-total-row strong{font-size:18px}.bundle-total-row button:disabled{opacity:.5;cursor:not-allowed}';
+  document.head.appendChild(style);
+ }
  const checkoutPremium=async(tier,months,btn)=>{
   const price=pricing[tier]?.[months];
   if(!price){alert('That billing period is not available.');return;}
