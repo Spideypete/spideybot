@@ -19,6 +19,9 @@ function sendConfig(res,id){
   // Always send the server's authoritative subscription alongside its dashboard settings.
   // The plan lives on the guild record, not inside the spideySuite settings blob.
   config.tier=policy.tier;
+  // AI usage is tracked on the root guild record by the /ask handler.
+  // Expose it to the existing AI Assistant tab without moving or duplicating stored data.
+  config.aiDailyUsage=guildMeta.aiDailyUsage||config.aiDailyUsage||null;
   config.tierEndDate=guildMeta.tierEndDate||null;
   config.tierDurationMonths=guildMeta.tierDurationMonths||0;
   config.planPolicy=Object.fromEntries(Object.entries(policy).map(([key,value])=>[key,value===Infinity?null:value]));

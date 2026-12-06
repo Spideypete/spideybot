@@ -513,10 +513,16 @@ async function renderDebilInspiredPanel(id,f,c){
    ['quoteCards','Quote image command',c.gamesSettings?.quoteCards!==false,'check'],
    ['gameChannelId','Optional games channel ID',c.gamesSettings?.gameChannelId||'','channel']
   ]},
-  ai:{key:'aiAssistantSettings',title:'Gemini AI Assistant settings',intro:'Powered by Google Gemini. Server admins can customise the assistant name and allowed channel; provider credentials stay private on Railway.',fields:[
+  ai:{key:'aiAssistantSettings',title:'AI Support Assistant settings',intro:'Give members a helpful, server-specific support assistant powered by Gemini. Add approved answers and server policies, choose where members can use it, and route questions it cannot resolve to your staff. Provider credentials stay private on Railway.',fields:[
    ['enabled','Enable AI Assistant',c.aiAssistantSettings?.enabled!==false,'check'],
-   ['assistantName','Assistant name (used for the Discord command)',c.aiAssistantSettings?.assistantName||c.aiAssistantName||'spidey','text'],
-   ['channelId','Optional allowed channel ID',c.aiAssistantSettings?.channelId||'','channel'],
+   ['assistantName','Assistant name',c.aiAssistantSettings?.assistantName||c.aiAssistantName||'spidey','text'],
+   ['channelId','Optional allowed channel',c.aiAssistantSettings?.channelId||'','channel'],
+   ['supportKnowledgeBase','Support knowledge base (FAQs, rules, links, prices and procedures)',c.aiAssistantSettings?.supportKnowledgeBase||'','textarea'],
+   ['supportInstructions','Additional support instructions',c.aiAssistantSettings?.supportInstructions||'','textarea'],
+   ['escalationEnabled','Escalate unanswered questions to staff',c.aiAssistantSettings?.escalationEnabled!==false,'check'],
+   ['escalationChannelId','Staff support channel',c.aiAssistantSettings?.escalationChannelId||'','channel'],
+   ['staffRoleId','Optional staff role to notify',c.aiAssistantSettings?.staffRoleId||'','role'],
+   ['escalationMessage','Message shown when handing off',c.aiAssistantSettings?.escalationMessage||'I could not confidently resolve this. I have passed your question to the server team.','textarea'],
    ['keepConversationContext','Keep conversation context',c.aiAssistantSettings?.keepConversationContext!==false,'check'],
    ['maxResponseLength','Maximum response characters',c.aiAssistantSettings?.maxResponseLength||1900,'number']
   ]},
@@ -573,12 +579,13 @@ async function renderDebilInspiredPanel(id,f,c){
   ?'<label class="check"><span>'+esc(label)+'</span><input type="checkbox" id="debil_'+field+'" '+(defaultValue?'checked':'')+'></label>'
   :type==='channel'?guildSelect('debil_'+field,label,dropdowns.channels,defaultValue,'No channel (optional)')
   :type==='role'?guildSelect('debil_'+field,label,dropdowns.roles,defaultValue,'No role (optional)')
+  :type==='textarea'?'<label class="field">'+esc(label)+'<textarea id="debil_'+field+'" rows="'+(field==='supportKnowledgeBase'?8:4)+'" maxlength="'+(field==='supportKnowledgeBase'?6000:field==='supportInstructions'?1200:500)+'" placeholder="'+(field==='supportKnowledgeBase'?'Add your server FAQs, rules, links, support steps and approved answers…':field==='supportInstructions'?'Tell the assistant how to speak, what to prioritise and when to ask staff…':'Enter the hand-off message shown to members…')+'">'+esc(defaultValue||'')+'</textarea></label>'
   :input('debil_'+field,label,defaultValue,type)).join('');
  const aiToday=new Date().toISOString().slice(0,10);
  const aiUsed=c.aiDailyUsage?.date===aiToday?Math.max(0,Number(c.aiDailyUsage.count)||0):0;
  const aiTier=effectiveTier(c);
  const aiLimit=aiTier==='pro'?1000:aiTier==='premium'?200:50;
- const aiUsageNote=k==='ai'?'<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>Daily server allowance</h3><p>'+Math.min(aiLimit,aiUsed)+' of '+aiLimit.toLocaleString()+' AI requests used today (UTC). Allowance is per server and resets at 00:00 UTC.</p><p class="mention-help">Free: 50 requests · Premium: 200 requests · Pro: 1,000 requests per day.</p></div></div><div class="progress-track"><div class="progress-fill" style="width:'+Math.min(100,aiUsed/aiLimit*100)+'%"></div></div></section>':'';
+ const aiUsageNote=k==='ai'?'<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>Daily server allowance</h3><p>'+Math.min(aiLimit,aiUsed)+' of '+aiLimit.toLocaleString()+' AI requests used today (UTC). Allowance is per server and resets at 00:00 UTC.</p><p class="mention-help">Free: 50 requests · Premium: 200 requests · Pro: 1,000 requests per day. Each question uses one request; replies are capped to control provider usage.</p></div></div><div class="progress-track"><div class="progress-fill" style="width:'+Math.min(100,aiUsed/aiLimit*100)+'%"></div></div></section><section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>How the support assistant works</h3><p>Members use the existing /ask command. The assistant prioritises the knowledge you add below, avoids inventing server policies, and can pass unresolved questions to your staff channel. Keep the knowledge base factual and remove private information.</p></div></div><p class="mention-help">Tip: add short Q&amp;A entries, official links, rules, prices, opening hours and step-by-step support instructions. The knowledge base is limited to 6,000 characters.</p></section>':'';
  body.innerHTML=card(f[1],schema.intro,'<div class="welcome-panel">'+aiUsageNote+'<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>'+esc(schema.title)+'</h3><p>Settings are saved per server.</p></div></div>'+controls+'<div class="panel-actions">'+button('saveDebilSettings','Save '+f[1])+'</div></section></div>');
  if(k==='economy' && !['premium','pro'].includes((String(c.tier||'free').toLowerCase()!=='free'&&c.tierEndDate&&Number(c.tierEndDate)<=Date.now()?'free':String(c.tier||'free').toLowerCase()))){['debil_currencyName','debil_currencySymbol'].forEach(key=>{const el=document.getElementById(key);if(el){el.disabled=true;el.title='Premium or Pro required';el.style.opacity='.55';}});const note=document.createElement('p');note.className='plan-locked-inline';note.textContent='🔒 Currency name and symbol customisation requires Premium or Pro.';body.querySelector('.welcome-message-section')?.appendChild(note);}
 
