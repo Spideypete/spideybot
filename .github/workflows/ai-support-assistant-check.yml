@@ -1,0 +1,23 @@
+name: AI Support Assistant checks
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'index.cjs'
+      - 'public/dashboard-app.js'
+      - 'src/features/spidey-suite/**'
+      - 'test/**'
+      - '.github/workflows/ai-support-assistant-check.yml'
+
+jobs:
+  ai-support:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
