@@ -26,7 +26,9 @@ function getGuild(guildId) {
   if (!state.guilds[guildId]) state.guilds[guildId] = { messages: 0, joinsByDay: {}, trackingSince: new Date().toISOString() };
   const record = state.guilds[guildId];
   if (!Number.isFinite(record.messages)) record.messages = 0;
+  if (!record.messagesByDay || typeof record.messagesByDay !== "object") record.messagesByDay = {};
   if (!record.joinsByDay || typeof record.joinsByDay !== "object") record.joinsByDay = {};
+  if (!record.leavesByDay || typeof record.leavesByDay !== "object") record.leavesByDay = {};
   return record;
 }
 function dayKey(date = new Date()) {
@@ -34,7 +36,10 @@ function dayKey(date = new Date()) {
 }
 function trackMessage(message) {
   if (!message?.guild?.id || message.author?.bot) return;
-  getGuild(message.guild.id).messages += 1;
+  const record = getGuild(message.guild.id);
+  record.messages += 1;
+  const key = dayKey();
+  record.messagesByDay[key] = (Number(record.messagesByDay[key]) || 0) + 1;
   persist();
 }
 function trackJoin(member) {
@@ -44,16 +49,25 @@ function trackJoin(member) {
   record.joinsByDay[key] = (Number(record.joinsByDay[key]) || 0) + 1;
   persist();
 }
+function trackLeave(member) {
+  if (!member?.guild?.id || member.user?.bot) return;
+  const record = getGuild(member.guild.id);
+  const key = dayKey();
+  record.leavesByDay[key] = (Number(record.leavesByDay[key]) || 0) + 1;
+  persist();
+}
 function getGuildStats(guildId, now = new Date()) {
   const record = getGuild(String(guildId));
   const year = now.getFullYear(), month = now.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const labels = [], joins = [];
+  const labels = [], joins = [], leaves = [], messagesByDay = [];
   for (let day = 1; day <= daysInMonth; day += 1) {
     const key = [year, String(month + 1).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
     labels.push(String(day));
     joins.push(Number(record.joinsByDay[key]) || 0);
+    leaves.push(Number(record.leavesByDay[key]) || 0);
+    messagesByDay.push(Number(record.messagesByDay[key]) || 0);
   }
-  return { messages: record.messages, joinLabels: labels, joinsThisMonth: joins, trackingSince: record.trackingSince || null };
+  return { messages: record.messages, joinLabels: labels, joinsThisMonth: joins, leavesThisMonth: leaves, messagesThisMonth: messagesByDay, trackingSince: record.trackingSince || null };
 }
-module.exports = { trackMessage, trackJoin, getGuildStats };
+module.exports = { trackMessage, trackJoin, trackLeave, getGuildStats };
