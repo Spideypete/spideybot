@@ -1,4 +1,4 @@
-const { ConfigManager, DEFAULT_GUILD_CONFIG } = require('./config-manager.cjs')
+const { ConfigManager, DEFAULT_GUILD_CONFIG } = require('../config/config-manager.cjs')
 
 class Storage {
   constructor(configManager) {
