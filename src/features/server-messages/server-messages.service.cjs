@@ -176,7 +176,16 @@ class ServerMessagesService {
       const authorIcon = embedConfig.author.iconURL
         ? this.replaceVariables(embedConfig.author.iconURL, member, guild)
         : undefined
-      embed.setAuthor({ name: authorName, iconURL: authorIcon })
+      if (authorName) embed.setAuthor({ name: authorName, iconURL: authorIcon })
+    }
+    if (embedConfig.timestamp === true) embed.setTimestamp()
+    if (Array.isArray(embedConfig.fields) && embedConfig.fields.length) {
+      const fields = embedConfig.fields.slice(0, 25).map(field => ({
+        name: this.replaceVariables(String(field?.name || ''), member, guild).slice(0, 256) || '\u200b',
+        value: this.replaceVariables(String(field?.value || ''), member, guild).slice(0, 1024) || '\u200b',
+        inline: field?.inline === true
+      }))
+      embed.addFields(fields)
     }
 
     return embed
