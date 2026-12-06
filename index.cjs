@@ -6704,13 +6704,14 @@ app.get('/api/paypal/bundle-servers', (req, res) => {
   if (!req.session?.authenticated || !req.session?.user?.id) {
     return res.status(401).json({ error: 'Sign in with Discord to choose servers for a Pro bundle.' });
   }
+  const config = loadConfig();
   const available = (Array.isArray(req.session.guilds) ? req.session.guilds : [])
     .filter(g => g && g.id && client.guilds.cache.has(String(g.id)))
     .map(g => ({
       id: String(g.id),
       name: String(g.name || 'Discord server'),
       icon: g.icon || null,
-      tier: String(loadConfig().guilds?.[String(g.id)]?.tier || 'free').toLowerCase()
+      tier: String(config.guilds?.[String(g.id)]?.tier || 'free').toLowerCase()
     }));
   res.json({ servers: available, maxServers: 10 });
 });
@@ -6737,7 +6738,6 @@ app.post('/api/paypal/create-bundle-order', async (req, res) => {
     const accessToken = await getPayPalAccessToken();
     const metadata = { type: 'pro_multi_server_bundle', guildIds, tier: 'pro', durationMonths, buyerId, serverCount: guildIds.length };
     const baseUrl = getPayPalReturnBaseUrl(req);
-    const primaryGuildId = guildIds[0];
     const orderData = {
       intent: 'CAPTURE',
       purchase_units: [{
@@ -6794,10 +6794,6 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
     if (!pending || pending.buyerId !== buyerId || !Array.isArray(pending.guildIds) || pending.guildIds.length < 2) {
       return res.status(403).json({ error: 'This Pro bundle order does not belong to this Discord account.' });
     }
-    const sessionGuildIds = new Set(req.session.guilds.map(g => String(g.id)));
-    if (pending.guildIds.some(id => !sessionGuildIds.has(String(id)))) {
-      return res.status(403).json({ error: 'The purchasing account must retain access to every bundled server to complete checkout.' });
-    }
     const previous = config.global_configs.premiumPurchases.find(p => String(p.orderId) === orderId);
     if (pending.status === 'completed' && previous) {
       return res.json({ success: true, tier: 'pro', durationMonths: Number(pending.durationMonths), guildIds: pending.guildIds, alreadyProcessed: true });
@@ -6829,10 +6825,10 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
       return res.status(400).json({ error: 'PayPal bundle metadata did not match the saved order. No servers were changed.' });
     }
 
-    // Validate bot installation again before applying the entire bundle.
-    if (pending.guildIds.some(id => !client.guilds.cache.has(String(id)))) {
-      return res.status(409).json({ error: 'Spidey Bot must remain installed in every bundled server to activate the bundle.' });
-    }
+    // The order was created only after verifying server access and bot installation.
+    // Do not block activation if the buyer's permissions or bot installation changes
+    // after PayPal has already captured the payment.
+    config.guilds = config.guilds || {};
     const now = Date.now();
     const rank = { free: 0, premium: 1, pro: 2 };
     const updates = [];
