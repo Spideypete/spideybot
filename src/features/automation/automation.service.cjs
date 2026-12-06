@@ -89,9 +89,10 @@ async function runWorkflow(guild,workflow,context){
   const key=workflow.id+':'+(context.member?.id||context.user?.id||context.message?.author?.id||'server');
   const now=Date.now(),last=recentRuns.get(key)||0;
   if(now-last<10000)return;
+  if(recentRuns.size>10000){for(const [entry,stamp] of recentRuns){if(now-stamp>600000)recentRuns.delete(entry);if(recentRuns.size<=8000)break;}}
   recentRuns.set(key,now);
-  try{
-    for(const action of workflow.actions||[]){
+  for(const action of workflow.actions||[]){
+    try{
       if(action.type==='send_message'){
         const channel=await guild.channels.fetch(action.channelId).catch(()=>null);
         if(channel?.isTextBased()&&channel.send)await channel.send({content:renderMessage(action.message,context),allowedMentions:{parse:[],users:context.member?[context.member.id]:[]}});
@@ -103,8 +104,8 @@ async function runWorkflow(guild,workflow,context){
         if(action.type==='add_role')await member.roles.add(role,'SpideyBot Pro automation').catch(()=>{});
         else await member.roles.remove(role,'SpideyBot Pro automation').catch(()=>{});
       }
-    }
-  }catch(error){console.error('[AUTOMATION] Workflow run failed:',workflow.id,error.message);}
+    }catch(error){console.error('[AUTOMATION] Action failed:',workflow.id,action.type,error.message);}
+  }
 }
 async function dispatch(guild,context){
   if(!guild||subscriptionManager.getGuildTier(guild.id)!=='pro')return;
