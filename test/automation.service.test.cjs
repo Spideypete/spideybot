@@ -49,3 +49,23 @@ test('preview validates multi-step workflows without executing them',()=>{
   assert.equal(result.actionCount,2);
 });
 test.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+
+test('expanded event triggers and Pro-only actions validate',()=>{
+  subscriptions.setGuildTier(guildId,'pro');
+  const roleAdded=automation.preview({name:'Role reward',trigger:{type:'member_role_added',roleId},actions:[{type:'send_dm',message:'Thanks {username}!'},{type:'timeout_member',durationMinutes:15,reason:'Test'}]});
+  assert.equal(roleAdded.valid,true);
+  assert.equal(roleAdded.actionCount,2);
+  const boost=automation.preview({name:'Boost thank you',trigger:{type:'member_boost'},actions:[{type:'send_message',channelId,message:'Thanks for boosting {server}!'}]});
+  assert.equal(boost.valid,true);
+  const voice=automation.preview({name:'Voice welcome',trigger:{type:'voice_join'},actions:[{type:'send_dm',message:'Welcome to voice!'}]});
+  assert.equal(voice.valid,true);
+});
+test('expanded trigger matching requires the configured role event',()=>{
+  const workflow={enabled:true,trigger:{type:'member_role_added',roleId},conditions:{},actions:[]};
+  assert.equal(automation.matches(workflow,{type:'member_role_added',roleAdded:new Set([roleId])}),true);
+  assert.equal(automation.matches(workflow,{type:'member_role_added',roleAdded:new Set(['999999999999999999'])}),false);
+});
+test('timeout action duration is bounded to Discord maximum',()=>{
+  assert.throws(()=>automation.preview({name:'Bad timeout',trigger:{type:'member_join'},actions:[{type:'timeout_member',durationMinutes:40321}]}),/between 1 minute and 28 days/i);
+  assert.throws(()=>automation.preview({name:'No timeout',trigger:{type:'member_join'},actions:[{type:'timeout_member',durationMinutes:0}]}),/between 1 minute and 28 days/i);
+});
