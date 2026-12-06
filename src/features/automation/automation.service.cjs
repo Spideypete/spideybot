@@ -73,11 +73,12 @@ function matches(workflow,context){
   if(!workflow.enabled||t.type!==context.type)return false;
   if(t.channelId&&String(t.channelId)!==String(context.channelId||''))return false;
   if(t.type==='message_keyword'&&!String(context.message?.content||'').toLowerCase().includes(String(t.keyword||'').toLowerCase()))return false;
-  if(c.minimumAccountAgeDays!=null&&context.member){
+  if(c.minimumAccountAgeDays!=null){
+    if(!context.member)return false;
     const age=(Date.now()-Number(context.member.user?.createdTimestamp||Date.now()))/86400000;
     if(age<Number(c.minimumAccountAgeDays))return false;
   }
-  if(c.requiredRoleId&&context.member&&!context.member.roles.cache.has(String(c.requiredRoleId)))return false;
+  if(c.requiredRoleId&&(!context.member||!context.member.roles?.cache?.has(String(c.requiredRoleId))))return false;
   return true;
 }
 function renderMessage(template,context){
@@ -89,7 +90,7 @@ async function runWorkflow(guild,workflow,context){
   const key=workflow.id+':'+(context.member?.id||context.user?.id||context.message?.author?.id||'server');
   const now=Date.now(),last=recentRuns.get(key)||0;
   if(now-last<10000)return;
-  if(recentRuns.size>10000){for(const [entry,stamp] of recentRuns){if(now-stamp>600000)recentRuns.delete(entry);if(recentRuns.size<=8000)break;}}
+  if(recentRuns.size>10000){for(const [entry,stamp] of recentRuns){if(now-stamp>600000)recentRuns.delete(entry);}if(recentRuns.size>12000){const excess=recentRuns.size-10000;let removed=0;for(const entry of recentRuns.keys()){recentRuns.delete(entry);if(++removed>=excess)break;}}}
   recentRuns.set(key,now);
   for(const action of workflow.actions||[]){
     try{
@@ -125,4 +126,4 @@ function preview(input){
   const workflow=normalizeWorkflow(input);
   return {valid:true,name:workflow.name,trigger:workflow.trigger.type,actionCount:workflow.actions.length,summary:'This workflow passes validation. Save it to activate it for matching events.'};
 }
-module.exports={list,save,remove,preview,register,MAX_WORKFLOWS};
+module.exports={list,save,remove,preview,matches,register,MAX_WORKFLOWS};
