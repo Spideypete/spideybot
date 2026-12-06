@@ -7,6 +7,7 @@ on:
       - 'index.cjs'
       - 'public/dashboard-app.js'
       - 'src/features/spidey-suite/**'
+      - 'src/features/server-messages/**'
       - 'test/**'
       - '.github/workflows/ai-support-assistant-check.yml'
 

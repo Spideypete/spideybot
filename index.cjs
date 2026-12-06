@@ -7754,6 +7754,20 @@ adminConfigs.forEach(configName => {
         if (/custom.?events?/i.test(key)) incoming[key] = existingPanelConfig[key] ?? [];
       }
     }
+    // The Advanced Welcome Designer is a Pro entitlement. Preserve any previously
+    // saved Pro-only fields when a subscription expires or a lower-tier admin saves basics.
+    if (configName === 'server-messages' && planForSave.tier !== 'pro') {
+      for (const key of ['welcomeEmbed','goodbyeEmbed']) {
+        if (!incoming[key] || typeof incoming[key] !== 'object') continue;
+        const previous = existingPanelConfig[key] && typeof existingPanelConfig[key] === 'object' ? existingPanelConfig[key] : {};
+        const submitted = { ...incoming[key] };
+        for (const advancedField of ['author','timestamp','fields']) {
+          if (Object.prototype.hasOwnProperty.call(previous, advancedField)) submitted[advancedField] = previous[advancedField];
+          else delete submitted[advancedField];
+        }
+        incoming[key] = submitted;
+      }
+    }
     Object.assign(config.guilds[guildId][configName], incoming);
 
     // Keep dashboard "server-messages" tab and runtime serverMessages in sync
