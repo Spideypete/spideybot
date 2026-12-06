@@ -100,7 +100,7 @@ const FEATURE_REGISTRY = {
         analytics: {
             name: 'Member Analytics',
             free: false,
-            premium: true,
+            premium: false,
             pro: true
         },
         inviteTracking: {
