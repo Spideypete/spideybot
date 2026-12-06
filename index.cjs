@@ -6736,7 +6736,9 @@ app.post('/api/paypal/create-bundle-order', async (req, res) => {
     const perServer = PAYPAL_PRICING.pro[durationMonths];
     const amount = (perServer * guildIds.length).toFixed(2);
     const accessToken = await getPayPalAccessToken();
-    const metadata = { type: 'pro_multi_server_bundle', guildIds, tier: 'pro', durationMonths, buyerId, serverCount: guildIds.length };
+    const guildHash = crypto.createHash('sha256').update(guildIds.join(',')).digest('hex').slice(0, 24);
+    // PayPal custom_id is length-limited; keep compact metadata and store the full server list server-side.
+    const metadata = { t: 'pro_bundle', b: buyerId, d: durationMonths, n: guildIds.length, h: guildHash };
     const baseUrl = getPayPalReturnBaseUrl(req);
     const orderData = {
       intent: 'CAPTURE',
@@ -6817,11 +6819,10 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
     }
     let custom;
     try { custom = JSON.parse(unit.custom_id || '{}'); } catch { return res.status(400).json({ error: 'PayPal bundle metadata was invalid.' }); }
-    const sameGuilds = Array.isArray(custom.guildIds) && custom.guildIds.length === pending.guildIds.length &&
-      custom.guildIds.every((id, i) => String(id) === String(pending.guildIds[i]));
-    if (custom.type !== 'pro_multi_server_bundle' || !sameGuilds || String(custom.buyerId) !== buyerId ||
-        Number(custom.durationMonths) !== Number(pending.durationMonths) || custom.tier !== 'pro' ||
-        Number(custom.serverCount) !== pending.guildIds.length) {
+    const expectedGuildHash = crypto.createHash('sha256').update(pending.guildIds.map(String).join(',')).digest('hex').slice(0, 24);
+    if (custom.t !== 'pro_bundle' || String(custom.b) !== buyerId ||
+        Number(custom.d) !== Number(pending.durationMonths) ||
+        Number(custom.n) !== pending.guildIds.length || String(custom.h) !== expectedGuildHash) {
       return res.status(400).json({ error: 'PayPal bundle metadata did not match the saved order. No servers were changed.' });
     }
 
