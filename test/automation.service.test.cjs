@@ -26,6 +26,12 @@ test('automation is rejected for non-Pro guilds',()=>{
   subscriptions.setGuildTier(guildId,'premium');
   assert.throws(()=>automation.save(guildId,{name:'Locked',trigger:{type:'member_join'},actions:[{type:'add_role',roleId}]}),/requires the Pro plan/i);
 });
+test('legacy global toggles cannot unlock automation outside Pro',()=>{
+  subscriptions.setFeatureToggles({automation:{free:true,premium:true,pro:true}});
+  assert.equal(subscriptions.getTierFeatures('free').automation,false);
+  assert.equal(subscriptions.getTierFeatures('premium').automation,false);
+  assert.equal(subscriptions.getTierFeatures('pro').automation,true);
+});
 test('validation rejects unsupported triggers and empty actions',()=>{
   assert.throws(()=>automation.preview({name:'Bad trigger',trigger:{type:'unknown'},actions:[{type:'add_role',roleId}]}),/supported trigger/i);
   assert.throws(()=>automation.preview({name:'No actions',trigger:{type:'member_join'},actions:[]}),/between 1 and 5 actions/i);
