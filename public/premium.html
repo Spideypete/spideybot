@@ -199,6 +199,19 @@
         <!-- Plans rendered by JS -->
     </div>
     
+    <section id="proBundle" style="max-width:1000px;margin:2.5rem auto 0;padding:1.5rem;background:#202b3b;border:1px solid #3b526d;border-radius:16px;">
+        <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;">
+            <div><h2 style="font-size:1.5rem;margin-bottom:.4rem;">🔥 Pro Multi-Server Bundle</h2><p style="color:#b7c2d0;">Manage Pro for multiple communities with one PayPal payment. Existing Pro pricing stays the same per server.</p></div>
+            <span style="background:#d6ad42;color:#171717;padding:.35rem .75rem;border-radius:18px;font-weight:700;">PRO ONLY</span>
+        </div>
+        <p id="bundleHelp" style="color:#9eafc2;margin:1rem 0;">Choose 2–10 servers where Spidey Bot is already installed.</p>
+        <div id="bundleServerList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.65rem;"></div>
+        <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;margin-top:1.2rem;">
+            <div><strong id="bundleTotal" style="font-size:1.3rem;">Select servers to calculate total</strong><p id="bundlePerServer" style="font-size:.85rem;color:#9eafc2;margin-top:.2rem;"></p></div>
+            <button id="bundleBuyButton" class="plan-btn" style="width:auto;min-width:220px;" onclick="upgradeBundle()" disabled>Purchase Pro Bundle</button>
+        </div>
+    </section>
+
     <div class="footer">
         <p>Cancel anytime • Instant activation</p>
     </div>
@@ -221,6 +234,7 @@
                 btn.classList.toggle('active', parseInt(btn.dataset.period) === p);
             });
             renderPlans();
+            updateBundleTotal();
         }
         
         function renderPlans() {
@@ -337,6 +351,562 @@
             }
         }
         
+        let bundleServers = [];
+        let selectedBundleServerIds = new Set();
+
+        function renderBundleServers() {
+            const list = document.getElementById('bundleServerList');
+            if (!list) return;
+            if (!bundleServers.length) {
+                list.innerHTML = '<p style="color:#c3ccd8;">No eligible servers found. Sign in with Discord and make sure Spidey Bot is installed in the servers you want to bundle.</p>';
+                return;
+            }
+            list.innerHTML = bundleServers.map(server => {
+                const checked = selectedBundleServerIds.has(server.id) ? 'checked' : '';
+                const safeName = String(server.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                return '<label style="display:flex;gap:.65rem;align-items:center;background:#172231;border:1px solid #35475d;border-radius:10px;padding:.8rem;cursor:pointer;"><input type="checkbox" data-bundle-server="' + server.id + '" ' + checked + ' style="width:18px;height:18px;accent-color:#6c5ce7;"><span><strong>' + safeName + '</strong><small style="display:block;color:#9eafc2;">Current plan: ' + String(server.tier || 'free').toUpperCase() + '</small></span></label>';
+            }).join('');
+            list.querySelectorAll('[data-bundle-server]').forEach(input => input.addEventListener('change', () => {
+                if (input.checked) {
+                    if (selectedBundleServerIds.size >= 10) { input.checked = false; alert('A bundle can include up to 10 servers.'); return; }
+                    selectedBundleServerIds.add(input.dataset.bundleServer);
+                } else selectedBundleServerIds.delete(input.dataset.bundleServer);
+                updateBundleTotal();
+            }));
+            updateBundleTotal();
+        }
+
+        function updateBundleTotal() {
+            const count = selectedBundleServerIds.size;
+            const perServer = pricing.pro[currentPeriod];
+            const total = perServer * count;
+            document.getElementById('bundleTotal').textContent = count < 2 ? 'Select at least 2 servers' : '
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            if (urlParams.get('success') === 'true' && urlParams.get('bundle') === '1') {
+                const pendingText = localStorage.getItem('pendingPayPalBundleOrder');
+                if (!pendingText) { alert('Bundle payment return was received, but no pending bundle was found in this browser. Please contact support before paying again.'); return; }
+                try {
+                    const pending = JSON.parse(pendingText);
+                    const captureRes = await fetch('/api/paypal/capture-bundle-order', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+                        body: JSON.stringify({ orderId: pending.orderId })
+                    });
+                    const result = await captureRes.json();
+                    if (!captureRes.ok) throw new Error(result.error || 'Bundle payment capture failed.');
+                    alert('Payment successful! Pro is active for ' + result.guildIds.length + ' servers for ' + result.durationMonths + ' months.');
+                    localStorage.removeItem('pendingPayPalBundleOrder');
+                    window.history.replaceState({}, document.title, '/premium');
+                } catch (error) {
+                    alert('Bundle activation needs attention: ' + error.message + '. Do not pay again; contact support with your PayPal order details.');
+                }
+            } else if (urlParams.get('success') === 'true') {
+                const pendingStr = localStorage.getItem('pendingPayPalOrder');
+                if (pendingStr) {
+                    try {
+                        const pending = JSON.parse(pendingStr);
+                        
+                        const captureRes = await fetch('/api/paypal/capture-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ orderId: pending.orderId })
+                        });
+                        
+                        if (captureRes.ok) {
+                            const result = await captureRes.json();
+                            alert(`✅ Payment successful! Upgraded to ${result.tier.toUpperCase()} for ${result.durationMonths} months.`);
+                            
+                            currentTier = result.tier;
+                            remainingMonths = result.durationMonths;
+                            renderPlans();
+                        } else {
+                            alert('Payment capture failed. Please contact support.');
+                        }
+                    } catch (e) {
+                        alert('Error processing payment: ' + e.message);
+                    }
+                    
+                    localStorage.removeItem('pendingPayPalOrder');
+                    window.history.replaceState({}, document.title, '/premium');
+                }
+            } else if (urlParams.get('cancelled') === 'true') {
+                alert('Payment cancelled.');
+                window.history.replaceState({}, document.title, '/premium');
+            }
+        }
+        
+        async function init() {
+            selectedServerId = localStorage.getItem('selectedServerId');
+            
+            if (selectedServerId && selectedServerId !== 'undefined') {
+                try {
+                    const res = await fetch('/api/guild/' + selectedServerId + '/tier');
+                    const data = await res.json();
+                    
+                    if (data && data.tier) {
+                        currentTier = data.tier;
+                        tierEndDate = data.tierEndDate;
+                        remainingMonths = data.remainingMonths || 0;
+                        if (data.tierDurationMonths) {
+                            currentPeriod = data.tierDurationMonths;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error fetching tier:', e);
+                }
+            }
+            
+            await checkPayPalReturn();
+            renderPlans();
+            await loadBundleServers();
+        }
+        
+        init();
+    </script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html> + total.toFixed(2) + ' total';
+            document.getElementById('bundlePerServer').textContent = count >= 2
+                ? '
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            if (urlParams.get('success') === 'true') {
+                const pendingStr = localStorage.getItem('pendingPayPalOrder');
+                if (pendingStr) {
+                    try {
+                        const pending = JSON.parse(pendingStr);
+                        
+                        const captureRes = await fetch('/api/paypal/capture-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ orderId: pending.orderId })
+                        });
+                        
+                        if (captureRes.ok) {
+                            const result = await captureRes.json();
+                            alert(`✅ Payment successful! Upgraded to ${result.tier.toUpperCase()} for ${result.durationMonths} months.`);
+                            
+                            currentTier = result.tier;
+                            remainingMonths = result.durationMonths;
+                            renderPlans();
+                        } else {
+                            alert('Payment capture failed. Please contact support.');
+                        }
+                    } catch (e) {
+                        alert('Error processing payment: ' + e.message);
+                    }
+                    
+                    localStorage.removeItem('pendingPayPalOrder');
+                    window.history.replaceState({}, document.title, '/premium');
+                }
+            } else if (urlParams.get('cancelled') === 'true') {
+                alert('Payment cancelled.');
+                window.history.replaceState({}, document.title, '/premium');
+            }
+        }
+        
+        async function init() {
+            selectedServerId = localStorage.getItem('selectedServerId');
+            
+            if (selectedServerId && selectedServerId !== 'undefined') {
+                try {
+                    const res = await fetch('/api/guild/' + selectedServerId + '/tier');
+                    const data = await res.json();
+                    
+                    if (data && data.tier) {
+                        currentTier = data.tier;
+                        tierEndDate = data.tierEndDate;
+                        remainingMonths = data.remainingMonths || 0;
+                        if (data.tierDurationMonths) {
+                            currentPeriod = data.tierDurationMonths;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error fetching tier:', e);
+                }
+            }
+            
+            await checkPayPalReturn();
+            renderPlans();
+        }
+        
+        init();
+    </script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html> + perServer.toFixed(2) + ' per server for ' + currentPeriod + ' month(s) · ' + count + ' servers'
+                : 'Uses the existing Pro price for the selected billing period.';
+            document.getElementById('bundleBuyButton').disabled = count < 2;
+        }
+
+        async function loadBundleServers() {
+            try {
+                const response = await fetch('/api/paypal/bundle-servers', { credentials: 'include' });
+                if (!response.ok) throw new Error('Sign in to load your eligible Discord servers.');
+                const data = await response.json();
+                bundleServers = Array.isArray(data.servers) ? data.servers : [];
+                renderBundleServers();
+            } catch (error) {
+                document.getElementById('bundleServerList').innerHTML = '<p style="color:#c3ccd8;">' + String(error.message || 'Could not load servers.') + '</p>';
+            }
+        }
+
+        async function upgradeBundle() {
+            const guildIds = Array.from(selectedBundleServerIds);
+            if (guildIds.length < 2) return;
+            const total = pricing.pro[currentPeriod] * guildIds.length;
+            const message = 'Purchase Pro for ' + guildIds.length + ' servers for ' + currentPeriod + ' month(s)?\\n\\nTotal: 
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            if (urlParams.get('success') === 'true') {
+                const pendingStr = localStorage.getItem('pendingPayPalOrder');
+                if (pendingStr) {
+                    try {
+                        const pending = JSON.parse(pendingStr);
+                        
+                        const captureRes = await fetch('/api/paypal/capture-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ orderId: pending.orderId })
+                        });
+                        
+                        if (captureRes.ok) {
+                            const result = await captureRes.json();
+                            alert(`✅ Payment successful! Upgraded to ${result.tier.toUpperCase()} for ${result.durationMonths} months.`);
+                            
+                            currentTier = result.tier;
+                            remainingMonths = result.durationMonths;
+                            renderPlans();
+                        } else {
+                            alert('Payment capture failed. Please contact support.');
+                        }
+                    } catch (e) {
+                        alert('Error processing payment: ' + e.message);
+                    }
+                    
+                    localStorage.removeItem('pendingPayPalOrder');
+                    window.history.replaceState({}, document.title, '/premium');
+                }
+            } else if (urlParams.get('cancelled') === 'true') {
+                alert('Payment cancelled.');
+                window.history.replaceState({}, document.title, '/premium');
+            }
+        }
+        
+        async function init() {
+            selectedServerId = localStorage.getItem('selectedServerId');
+            
+            if (selectedServerId && selectedServerId !== 'undefined') {
+                try {
+                    const res = await fetch('/api/guild/' + selectedServerId + '/tier');
+                    const data = await res.json();
+                    
+                    if (data && data.tier) {
+                        currentTier = data.tier;
+                        tierEndDate = data.tierEndDate;
+                        remainingMonths = data.remainingMonths || 0;
+                        if (data.tierDurationMonths) {
+                            currentPeriod = data.tierDurationMonths;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error fetching tier:', e);
+                }
+            }
+            
+            await checkPayPalReturn();
+            renderPlans();
+        }
+        
+        init();
+    </script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html> + total.toFixed(2) + ' USD\\nPer server: 
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            if (urlParams.get('success') === 'true') {
+                const pendingStr = localStorage.getItem('pendingPayPalOrder');
+                if (pendingStr) {
+                    try {
+                        const pending = JSON.parse(pendingStr);
+                        
+                        const captureRes = await fetch('/api/paypal/capture-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ orderId: pending.orderId })
+                        });
+                        
+                        if (captureRes.ok) {
+                            const result = await captureRes.json();
+                            alert(`✅ Payment successful! Upgraded to ${result.tier.toUpperCase()} for ${result.durationMonths} months.`);
+                            
+                            currentTier = result.tier;
+                            remainingMonths = result.durationMonths;
+                            renderPlans();
+                        } else {
+                            alert('Payment capture failed. Please contact support.');
+                        }
+                    } catch (e) {
+                        alert('Error processing payment: ' + e.message);
+                    }
+                    
+                    localStorage.removeItem('pendingPayPalOrder');
+                    window.history.replaceState({}, document.title, '/premium');
+                }
+            } else if (urlParams.get('cancelled') === 'true') {
+                alert('Payment cancelled.');
+                window.history.replaceState({}, document.title, '/premium');
+            }
+        }
+        
+        async function init() {
+            selectedServerId = localStorage.getItem('selectedServerId');
+            
+            if (selectedServerId && selectedServerId !== 'undefined') {
+                try {
+                    const res = await fetch('/api/guild/' + selectedServerId + '/tier');
+                    const data = await res.json();
+                    
+                    if (data && data.tier) {
+                        currentTier = data.tier;
+                        tierEndDate = data.tierEndDate;
+                        remainingMonths = data.remainingMonths || 0;
+                        if (data.tierDurationMonths) {
+                            currentPeriod = data.tierDurationMonths;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error fetching tier:', e);
+                }
+            }
+            
+            await checkPayPalReturn();
+            renderPlans();
+        }
+        
+        init();
+    </script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html> + pricing.pro[currentPeriod].toFixed(2) + '\\n\\nPayment will be processed via PayPal. Existing single-server prices are unchanged.';
+            if (!confirm(message)) return;
+            try {
+                document.body.style.cursor = 'wait';
+                const response = await fetch('/api/paypal/create-bundle-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ guildIds, durationMonths: currentPeriod })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Could not create bundle checkout.');
+                localStorage.setItem('pendingPayPalBundleOrder', JSON.stringify({
+                    orderId: result.orderId, guildIds, durationMonths: currentPeriod
+                }));
+                window.location.href = result.approvalUrl;
+            } catch (error) {
+                alert('Bundle checkout error: ' + error.message);
+                document.body.style.cursor = 'default';
+            }
+        }
+
         async function checkPayPalReturn() {
             const urlParams = new URLSearchParams(window.location.search);
             
