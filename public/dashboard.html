@@ -163,8 +163,8 @@ td,th{border-color:var(--border)}
 
 /* Icons intentionally disabled: Phosphor fonts/assets were unreliable in the testing deployment. */
 .icon,.stat-icon,.activity-icon,.overview-feature-icon{display:none!important}
-/* Requested: remove overview activity chart and dashboard stat cards. */
-.stats,.grid{display:none!important}
+/* Hide only the main Overview cards and chart; analytics has its own .stats and .grid panels. */
+#overview .stats,#overview .grid{display:none!important}
 
 /* Right-edge toast notifications inspired by modern modal/alert patterns */
 .spidey-toast-host{position:fixed;z-index:100000;top:22px;right:22px;width:min(390px,calc(100vw - 28px));display:flex;flex-direction:column;gap:10px;pointer-events:none}
