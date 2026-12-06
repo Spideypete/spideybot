@@ -1405,7 +1405,7 @@ client.on('interactionCreate', async interaction => {
       if (interaction.replied) return;
       const question = interaction.options.getString('question', true).trim();
       const guildConfig = interaction.guildId ? getGuildConfig(interaction.guildId) : {};
-      const aiSettings = guildConfig.aiAssistantSettings || {};
+      const aiSettings = guildConfig.spideySuite?.aiAssistantSettings || guildConfig.aiAssistantSettings || {};
       if (aiSettings.enabled === false) return interaction.editReply('The AI Assistant is disabled for this server. An administrator can enable it in the dashboard.');
       if (aiSettings.channelId && interaction.channelId !== String(aiSettings.channelId)) return interaction.editReply('Please use the AI Assistant in the configured channel.');
       // AI allowance is tier-specific and enforced per server per UTC day.
