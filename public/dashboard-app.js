@@ -218,23 +218,24 @@ function mentionTools(prefix,channels,roles){
 function textEditor(prefix,label,value,channels,roles){
  return '<label class="field">'+esc(label)+'<textarea id="'+prefix+'Text" rows="6" maxlength="10000" data-word-limit="500">'+esc(value||'')+'</textarea><span class="word-counter" id="'+prefix+'TextCount">0 / 500 words</span></label>'+mentionTools(prefix+'Text',channels,roles);
 }
-function embedEditor(prefix,embed,channels,roles){
+function embedEditor(prefix,embed,channels,roles,designerUnlocked){
  const e=embed||{};
+ const designer='<section class="welcome-message-section pro-welcome-designer"><div class="welcome-section-heading"><div><h3>Advanced embed designer</h3><p>Build a branded welcome or goodbye card with author identity and timestamp.</p></div><span class="plan-locked-inline">'+(designerUnlocked?'PRO UNLOCKED':'🔒 PRO ONLY')+'</span></div>'+(designerUnlocked?'<div class="embed-two-col"><label class="field">Author name<input id="'+prefix+'Author" maxlength="256" value="'+esc(e.author?.name||'')+'" placeholder="Welcome to our community"></label><label class="field">Author icon URL<input id="'+prefix+'AuthorIcon" type="url" value="'+esc(e.author?.iconURL||'')+'" placeholder="https://…"></label></div>'+check(prefix+'Timestamp','Show timestamp',!!e.timestamp):'<p class="mention-help">Unlock the Pro Advanced Welcome Designer to add branded author details and timestamps to both welcome and goodbye embeds. Existing basic embed settings remain available.</p>')+'</section>';
  return '<div class="embed-fields" id="'+prefix+'EmbedFields">'+
  '<label class="field">Embed title<input id="'+prefix+'Title" maxlength="256" value="'+esc(e.title||'')+'"></label>'+
  '<label class="field">Embed description<textarea id="'+prefix+'Description" rows="6" maxlength="10000" data-word-limit="500">'+esc(e.description||'')+'</textarea><span class="word-counter" id="'+prefix+'DescriptionCount">0 / 500 words</span></label>'+
  mentionTools(prefix+'Description',channels,roles)+
  '<div class="embed-two-col"><label class="field">Embed colour<input id="'+prefix+'Color" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#56306f')+'"></label><label class="field">Footer<input id="'+prefix+'Footer" maxlength="2048" value="'+esc(e.footer||'')+'"></label></div>'+
  '<label class="field">Thumbnail image URL<input id="'+prefix+'Thumbnail" type="url" value="'+esc(e.thumbnail||'')+'" placeholder="https://…"></label>'+
- '<label class="field">Large image URL<input id="'+prefix+'Image" type="url" value="'+esc(e.image||'')+'" placeholder="https://…"></label></div>';
+ '<label class="field">Large image URL<input id="'+prefix+'Image" type="url" value="'+esc(e.image||'')+'" placeholder="https://…"></label>'+designer+'<div class="designer-preview" id="'+prefix+'DesignerPreview"><div class="designer-preview-label">LIVE PREVIEW</div><div class="designer-preview-card"><div class="designer-preview-author" id="'+prefix+'PreviewAuthor">'+esc(e.author?.name||'SPIDEY BOT')+'</div><strong id="'+prefix+'PreviewTitle">'+esc(e.title||'Welcome!')+'</strong><p id="'+prefix+'PreviewDescription">'+esc(e.description||'Your message preview will appear here.')+'</p><small id="'+prefix+'PreviewFooter">'+esc(e.footer||'')+'</small></div></div></div>';
 }
-function messageSection(prefix,label,enabled,channel,type,message,embed,channels,roles,bannerUrl){
+function messageSection(prefix,label,enabled,channel,type,message,embed,channels,roles,bannerUrl,designerUnlocked){
  return '<section class="welcome-message-section" id="'+prefix+'Content"><div class="welcome-section-heading"><div><h3>'+esc(label)+'</h3><p>Sent '+(prefix==='welcome'?'when a member joins':'when a member leaves')+'.</p></div></div>'+
  '<label class="field">'+esc(label)+' channel<select id="'+prefix+'Channel">'+optionList(channels,channel,'Choose a text channel')+'</select></label>'+
  '<label class="field">Message format<select id="'+prefix+'Type"><option value="text" '+((type||'text')==='text'?'selected':'')+'>Normal text</option><option value="embed" '+(type==='embed'?'selected':'')+'>Discord embed</option></select></label>'+
  '<div class="panel-section"><h3>Banner image</h3><p class="muted">Optional image shown with this '+(prefix==='welcome'?'welcome':'goodbye')+' message. Use a direct HTTPS image URL (PNG, JPG, GIF or WEBP).</p><label class="field">Banner image URL<input id="'+prefix+'Banner" type="url" placeholder="https://example.com/banner.png" value="'+esc(bannerUrl||'')+'"></label><p class="mention-help">The banner is sent as an image embed alongside the message, even when Normal text is selected.</p></div>'+
  '<div id="'+prefix+'TextPanel" '+(type==='embed'?'hidden':'')+'>'+textEditor(prefix,label+' message',message,channels,roles)+'</div>'+
- '<div id="'+prefix+'EmbedPanel" '+(type==='embed'?'':'hidden')+'>'+embedEditor(prefix,embed,channels,roles)+'</div></section>';
+ '<div id="'+prefix+'EmbedPanel" '+(type==='embed'?'':'hidden')+'>'+embedEditor(prefix,embed,channels,roles,designerUnlocked)+'</div></section>';
 }
 async function renderWelcomePanel(id,f,c){
  const [channelResult,roleResult,settingsResult]=await Promise.all([
@@ -247,10 +248,11 @@ async function renderWelcomePanel(id,f,c){
  const guildConfig=settingsResult||{};
  const sm={...(guildConfig['server-messages']||{}),...(guildConfig.serverMessages||{})};
  try{await api('/api/config/server-messages?guildId='+encodeURIComponent(id),{method:'POST',body:JSON.stringify({welcomeEnabled:true,enableWelcome:true,goodbyeEnabled:true,enableGoodbye:true})});}catch(err){console.warn('[dashboard] could not enable welcome/goodbye defaults',err);}
+ const designerUnlocked=effectiveTier(c)==='pro';
  const welcomeType=sm.welcomeType||(sm.welcomeEmbed?'embed':'text');
  const goodbyeType=sm.goodbyeType||(sm.goodbyeEmbed?'embed':'text');
- const bodyHtml=messageSection('welcome','Welcome message',sm.enableWelcome??sm.welcomeEnabled??false,sm.welcomeChannel||'',welcomeType,sm.welcomeMessage??'Welcome {user} to {server}! 🎉',sm.welcomeEmbed,channels,roles,sm.welcomeBanner||'')+
- messageSection('goodbye','Goodbye message',sm.enableGoodbye??sm.goodbyeEnabled??false,sm.goodbyeChannel||'',goodbyeType,sm.goodbyeMessage??'{user} has left {server}. 👋',sm.goodbyeEmbed,channels,roles,sm.goodbyeBanner||'')+
+ const bodyHtml=messageSection('welcome','Welcome message',sm.enableWelcome??sm.welcomeEnabled??false,sm.welcomeChannel||'',welcomeType,sm.welcomeMessage??'Welcome {user} to {server}! 🎉',sm.welcomeEmbed,channels,roles,sm.welcomeBanner||'',designerUnlocked)+
+ messageSection('goodbye','Goodbye message',sm.enableGoodbye??sm.goodbyeEnabled??false,sm.goodbyeChannel||'',goodbyeType,sm.goodbyeMessage??'{user} has left {server}. 👋',sm.goodbyeEmbed,channels,roles,sm.goodbyeBanner||'',designerUnlocked)+
  '<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>Automatic welcome role</h3><p>Give every new member this role automatically when a role is selected.</p></div></div><label class="field">Role to assign<select id="autoroleRole">'+optionList(roles,sm.autoroleRole||sm.autoroleRoleId||c.autorole?.roleId||'','Choose a role')+'</select></label><p class="mention-help">SPIDEY BOT needs Manage Roles, and its highest role must be above the selected role.</p></section>'+
  '<section class="welcome-message-section"><div class="welcome-section-heading"><div><h3>Admin commands</h3><p>Administrative configuration only. These settings do not change who can run the commands.</p></div></div>'+input('prefix','Prefix (admin use)',c.prefix||'!')+'<div class="command-help"><strong>Message placeholders you can insert</strong><p>Use <code>{user}</code> to mention the member, <code>{username}</code> for their username, <code>{server}</code> for the server name and <code>{membercount}</code> for the current server member count.</p><div class="button-row member-count-insert-actions"><button type="button" class="level-reward-action member-count-insert" data-insert-user="welcomeText" data-insert-token="{membercount}"><span aria-hidden="true">＋</span> Insert member count into welcome</button><button type="button" class="level-reward-action member-count-insert" data-insert-user="goodbyeText" data-insert-token="{membercount}"><span aria-hidden="true">＋</span> Insert member count into goodbye</button></div><p>Member count can be used in normal messages and embed titles, descriptions or footers.</p></div></section>'+
  '<div class="panel-actions"><button class="select" id="saveWelcomeSettings" type="button">Save welcome & goodbye settings</button></div>';
@@ -259,6 +261,7 @@ async function renderWelcomePanel(id,f,c){
  ['welcome','goodbye'].forEach(key=>{
   document.getElementById(key+'Type').addEventListener('change',()=>setMode(key));
  });
+ ['welcome','goodbye'].forEach(key=>{const updatePreview=()=>{const set=(suffix,text)=>{const el=document.getElementById(key+'Preview'+suffix);if(el)el.textContent=text||'';};set('Author',val(key+'Author')||'SPIDEY BOT');set('Title',val(key+'Title')||'Welcome!');set('Description',val(key+'Description')||'Your message preview will appear here.');set('Footer',val(key+'Footer'));};['Author','Title','Description','Footer'].forEach(field=>document.getElementById(key+field)?.addEventListener('input',updatePreview));});
  document.querySelectorAll('[data-word-limit]').forEach(el=>{
   const update=()=>{const words=String(el.value||'').trim().split(/\s+/).filter(Boolean);if(words.length>500)el.value=words.slice(0,500).join(' ');const count=wordCount(el.value);const counter=document.getElementById(el.id+'Count');if(counter)counter.textContent=count+' / 500 words';counter?.classList.toggle('over-limit',count>=500);};
   el.addEventListener('input',update);update();
@@ -285,7 +288,8 @@ async function renderWelcomePanel(id,f,c){
  const makeEmbed=key=>{
   const description=val(key+'Description');
   const e={title:val(key+'Title').trim(),description,color:val(key+'Color'),footer:val(key+'Footer').trim(),thumbnail:val(key+'Thumbnail').trim(),image:val(key+'Image').trim()};
-  return Object.fromEntries(Object.entries(e).filter(([_,v])=>String(v||'').trim()));
+  if(designerUnlocked){const authorName=val(key+'Author').trim(),iconURL=val(key+'AuthorIcon').trim();if(authorName)e.author={name:authorName,...(iconURL?{iconURL}:{})};e.timestamp=yes(key+'Timestamp');}
+  return Object.fromEntries(Object.entries(e).filter(([_,v])=>v!==undefined&&v!==null&&(typeof v==='boolean'||String(v).trim())));
  };
   document.getElementById('saveWelcomeSettings').onclick=async()=>{
   const messages={welcome:val('welcomeType')==='embed'?'':val('welcomeText'),goodbye:val('goodbyeType')==='embed'?'':val('goodbyeText')};
