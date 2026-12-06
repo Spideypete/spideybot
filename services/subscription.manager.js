@@ -51,7 +51,7 @@ const DEFAULT_FEATURE_TOGGLES = {
   fullServerGuard: { free: true, premium: true, pro: true },
   analytics: { free: false, premium: false, pro: true },
   inviteTracking: { free: 10, premium: 20, pro: 100 },
-  automation: { free: true, premium: true, pro: true },
+  automation: { free: false, premium: false, pro: true },
   antiRaid: { free: true, premium: true, pro: true },
   antiSpam: { free: true, premium: true, pro: true }
 };
@@ -148,7 +148,7 @@ function getTierLimits(guildId) {
     hasFullServerGuard: true,
     hasAnalytics: tier === 'pro',
     hasInvites: true,
-    hasAutomation: true,
+    hasAutomation: tier === 'pro',
     hasAntiRaid: true,
     hasAntiSpam: true
   };
