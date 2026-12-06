@@ -7762,10 +7762,8 @@ adminConfigs.forEach(configName => {
         const previous = existingPanelConfig[key] && typeof existingPanelConfig[key] === 'object' ? existingPanelConfig[key] : {};
         const submitted = { ...incoming[key] };
         for (const advancedField of ['author','timestamp','fields']) {
-          if (Object.prototype.hasOwnProperty.call(submitted, advancedField)) {
-            if (Object.prototype.hasOwnProperty.call(previous, advancedField)) submitted[advancedField] = previous[advancedField];
-            else delete submitted[advancedField];
-          }
+          if (Object.prototype.hasOwnProperty.call(previous, advancedField)) submitted[advancedField] = previous[advancedField];
+          else delete submitted[advancedField];
         }
         incoming[key] = submitted;
       }
