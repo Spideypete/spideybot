@@ -32,6 +32,12 @@ test('legacy global toggles cannot unlock automation outside Pro',()=>{
   assert.equal(subscriptions.getTierFeatures('premium').automation,false);
   assert.equal(subscriptions.getTierFeatures('pro').automation,true);
 });
+test('conditions fail closed when member context is unavailable',()=>{
+  const workflow={enabled:true,trigger:{type:'message_keyword',keyword:'hello'},conditions:{requiredRoleId:roleId,minimumAccountAgeDays:1},actions:[]};
+  assert.equal(automation.matches(workflow,{type:'message_keyword',message:{content:'hello'}}),false);
+  const member={id:'456789012345678901',user:{createdTimestamp:Date.now()-3*86400000},roles:{cache:{has:id=>id===roleId}}};
+  assert.equal(automation.matches(workflow,{type:'message_keyword',message:{content:'hello'},member}),true);
+});
 test('validation rejects unsupported triggers and empty actions',()=>{
   assert.throws(()=>automation.preview({name:'Bad trigger',trigger:{type:'unknown'},actions:[{type:'add_role',roleId}]}),/supported trigger/i);
   assert.throws(()=>automation.preview({name:'No actions',trigger:{type:'member_join'},actions:[]}),/between 1 and 5 actions/i);
