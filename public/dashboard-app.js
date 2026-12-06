@@ -1305,6 +1305,7 @@ async function buildNavigation(){
  addSidebarGroup('Main',[
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
+   {section:'advancedAnalytics',label:'Advanced Analytics · PRO',icon:'chart-line-up',onClick:()=>select('advancedAnalytics')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
  ],c);
  FEATURES.forEach(group=>{
@@ -1313,6 +1314,40 @@ async function buildNavigation(){
    addSidebarGroup(group[0],visible.map(f=>({feature:f})),c);
  });
 }
+
+async function renderAdvancedAnalytics(id){
+  overview.hidden=true;workspace.hidden=false;
+  title.textContent='Advanced Analytics';
+  description.textContent='Deeper insight into your server’s growth and community activity.';
+  body.innerHTML=card('Loading advanced analytics','Collecting your server activity…','');
+  const data=await api('/api/dashboard/advanced-analytics?guildId='+encodeURIComponent(id));
+  const metrics=[
+    ['Members',data.memberCount,'Current server membership'],
+    ['Messages this month',data.messagesThisMonthTotal,'Human messages recorded this month'],
+    ['Joins this month',data.joinsThisMonthTotal,'New members recorded this month'],
+    ['Leaves this month',data.leavesThisMonthTotal,'Members who left this month']
+  ];
+  const metricCards=metrics.map(([label,value,meta])=>'<div class="card stat"><div class="stat-top"><span>'+esc(label)+'</span><div class="stat-icon"></div></div><div class="stat-value">'+Number(value||0).toLocaleString()+'</div><div class="stat-meta">'+esc(meta)+'</div></div>').join('');
+  const labels=Array.isArray(data.joinLabels)?data.joinLabels:[];
+  const chart=(heading,sub,values,color)=>{
+    const nums=Array.isArray(values)?values:[];
+    const max=Math.max(1,...nums);
+    const bars=nums.map((n,i)=>{
+      const day=Number(labels[i]||i+1),height=Math.max(3,Math.round((Number(n||0)/max)*100));
+      const show=day===1||day%5===0||day===nums.length;
+      return '<div title="'+esc('Day '+day+': '+Number(n||0))+'" style="flex:1;min-width:3px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:140px;gap:5px"><div style="width:100%;height:'+height+'%;min-height:3px;border-radius:5px 5px 2px 2px;background:'+color+';opacity:'+(Number(n)>0?'1':'.25')+'"></div><span style="font-size:9px;color:var(--muted);height:12px">'+(show?day:'')+'</span></div>';
+    }).join('');
+    return '<div class="card panel section"><div class="panel-head"><div><div class="panel-title">'+heading+'</div><div class="panel-sub">'+sub+'</div></div></div><div style="display:flex;align-items:flex-end;gap:4px;min-height:165px;padding:10px 4px 0;border-bottom:1px solid var(--border)">'+bars+'</div></div>';
+  };
+  body.innerHTML='<div class="stats">'+metricCards+'</div>'+
+    chart('Daily messages','Human messages recorded each day this month',data.messagesThisMonth,'var(--petrol)')+
+    '<div class="grid section">'+
+      chart('Member joins','New members each day',data.joinsThisMonth,'var(--purple)')+
+      chart('Member departures','Members leaving each day',data.leavesThisMonth,'var(--petrol)')+
+    '</div>'+
+    '<div class="card panel section"><div class="panel-title">Data coverage</div><div class="panel-sub">Tracking began '+esc(data.trackingSince?new Date(data.trackingSince).toLocaleString():'when analytics tracking was enabled'). This dashboard does not invent historical activity.</div><div class="activity section"><div class="activity-row"><div class="activity-main"><strong>Historical accuracy</strong><span>Daily counts are available from the date tracking began. Older message, join and departure history is not reconstructed.</span></div></div></div></div>';
+}
+
 async function renderStatistics(id){
   overview.hidden=true;workspace.hidden=false;
   title.textContent='Statistics';
@@ -1416,6 +1451,20 @@ async function select(section){
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
  const id=guildId();
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
+ if(section==='advancedAnalytics'){
+   try{
+     const c=await load(id);
+     const tier=effectiveTier(c);
+     if(tier!=='pro'){
+       overview.hidden=true;workspace.hidden=false;title.textContent='Advanced Analytics';description.textContent='Exclusive insights for SpideyBot Pro servers.';
+       body.innerHTML=card('Advanced Analytics is a Pro feature','Upgrade this server to Pro to unlock detailed engagement and growth reports.','<div class="plan-lock-card gold"><div class="plan-lock-icon">📊</div><h3>Unlock Advanced Analytics</h3><p>See daily message activity, member joins and departures, and deeper community growth trends.</p><button type="button" class="primary" id="analyticsUpgradeBtn">View Pro plans</button></div>');
+       document.getElementById('analyticsUpgradeBtn')?.addEventListener('click',()=>select('premium'));
+       return;
+     }
+     await renderAdvancedAnalytics(id);
+   }catch(err){console.error('[dashboard] advanced analytics failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Advanced Analytics';description.textContent='Pro server analytics';body.innerHTML=card('Analytics unavailable','Could not load advanced analytics.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
+   return;
+ }
  if(section==='statistics'){
    try{await renderStatistics(id);}catch(err){console.error('[dashboard] statistics failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Statistics';description.textContent='Server statistics';body.innerHTML=card('Statistics unavailable','Could not load server statistics.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
    return;
