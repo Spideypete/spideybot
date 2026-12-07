@@ -1396,7 +1396,6 @@ async function buildNavigation(){
  addSidebarGroup('Main',[
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
-   {section:'advancedAnalytics',label:'Advanced Analytics',badge:'PRO',icon:'chart-line-up',onClick:()=>select('advancedAnalytics')},
    {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
  ],c);
@@ -1407,44 +1406,18 @@ async function buildNavigation(){
  });
 }
 
-async function renderAdvancedAnalytics(id){
-  overview.hidden=true;workspace.hidden=false;
-  title.textContent='Advanced Analytics';
-  description.textContent='Deeper insight into your server’s growth and community activity.';
-  body.innerHTML=card('Loading advanced analytics','Collecting your server activity…','');
-  const data=await api('/api/dashboard/advanced-analytics?guildId='+encodeURIComponent(id));
-  const metrics=[
-    ['Members',data.memberCount,'Current server membership'],
-    ['Messages this month',data.messagesThisMonthTotal,'Human messages recorded this month'],
-    ['Joins this month',data.joinsThisMonthTotal,'New members recorded this month'],
-    ['Leaves this month',data.leavesThisMonthTotal,'Members who left this month']
-  ];
-  const metricCards=metrics.map(([label,value,meta])=>'<div class="card stat"><div class="stat-top"><span>'+esc(label)+'</span><div class="stat-icon"></div></div><div class="stat-value">'+Number(value||0).toLocaleString()+'</div><div class="stat-meta">'+esc(meta)+'</div></div>').join('');
-  const labels=Array.isArray(data.joinLabels)?data.joinLabels:[];
-  const chart=(heading,sub,values,color)=>{
-    const nums=Array.isArray(values)?values:[];
-    const max=Math.max(1,...nums);
-    const bars=nums.map((n,i)=>{
-      const day=Number(labels[i]||i+1),height=Math.max(3,Math.round((Number(n||0)/max)*100));
-      const show=day===1||day%5===0||day===nums.length;
-      return '<div title="'+esc('Day '+day+': '+Number(n||0))+'" style="flex:1;min-width:3px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:140px;gap:5px"><div style="width:100%;height:'+height+'%;min-height:3px;border-radius:5px 5px 2px 2px;background:'+color+';opacity:'+(Number(n)>0?'1':'.25')+'"></div><span style="font-size:9px;color:var(--muted);height:12px">'+(show?day:'')+'</span></div>';
-    }).join('');
-    return '<div class="card panel section"><div class="panel-head"><div><div class="panel-title">'+heading+'</div><div class="panel-sub">'+sub+'</div></div></div><div style="display:flex;align-items:flex-end;gap:4px;min-height:165px;padding:10px 4px 0;border-bottom:1px solid var(--border)">'+bars+'</div></div>';
-  };
-  body.innerHTML='<div class="stats">'+metricCards+'</div>'+
-    chart('Daily messages','Human messages recorded each day this month',data.messagesThisMonth,'var(--petrol)')+
-    '<div class="grid section">'+
-      chart('Member joins','New members each day',data.joinsThisMonth,'var(--purple)')+
-      chart('Member departures','Members leaving each day',data.leavesThisMonth,'var(--petrol)')+
-    '</div>'+
-    '<div class="card panel section"><div class="panel-title">Data coverage</div><div class="panel-sub">Tracking began '+esc(data.trackingSince?new Date(data.trackingSince).toLocaleString() :'when analytics tracking was enabled')+'. This dashboard does not invent historical activity.</div>'+'<div class="activity section"><div class="activity-row"><div class="activity-main"><strong>Historical accuracy</strong><span>Daily counts are available from the date tracking began. Older message, join and departure history is not reconstructed.</span></div></div></div></div>';
-}
-
 async function renderStatistics(id){
   overview.hidden=true;workspace.hidden=false;
   title.textContent='Statistics';
   description.textContent='Live server membership, moderation roles and tracked community growth.';
   body.innerHTML=card('Loading statistics','Fetching current server statistics…','');
+  const serverConfig=await load(id);
+  const isPro=effectiveTier(serverConfig)==='pro';
+  if(!document.getElementById('statistics-pro-lock-styles')){
+    const style=document.createElement('style');style.id='statistics-pro-lock-styles';
+    style.textContent='.statistics-pro-section{margin-top:18px}.statistics-pro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}.statistics-pro-card{position:relative;min-height:148px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}.statistics-pro-card.is-locked{filter:grayscale(1);opacity:.48;background:var(--surface);border-color:var(--border)}.statistics-pro-card h3{font-size:14px;margin:8px 0}.statistics-pro-card p{font-size:11px;color:var(--muted);line-height:1.6}.statistics-pro-tag{display:inline-flex;align-items:center;border-radius:5px;padding:3px 7px;background:rgba(190,145,55,.16);color:#c99a42;font-size:9px;font-weight:800;letter-spacing:.08em}.statistics-pro-card .stat-value{font-size:23px;font-weight:750;margin:8px 0}.statistics-pro-upgrade{margin-top:12px}.statistics-pro-chart{min-width:0}.statistics-pro-chart .chart-bars{display:flex;align-items:flex-end;gap:4px;min-height:140px;padding:10px 4px 0;border-bottom:1px solid var(--border)}';
+    document.head.appendChild(style);
+  }
   const data=await api('/api/dashboard/server-statistics?guildId='+encodeURIComponent(id));
   const metrics=[
     ['Members',data.memberCount,'Current server membership'],
@@ -1453,23 +1426,44 @@ async function renderStatistics(id){
     ['Administrators',data.administrators,'Members with Administrator permission']
   ];
   const metricCards=metrics.map(([label,value,meta])=>'<div class="card stat statistics-essential-card"><div class="stat-top"><span>'+esc(label)+'</span><div class="stat-icon"></div></div><div class="stat-value">'+Number(value||0).toLocaleString()+'</div><div class="stat-meta">'+esc(meta)+'</div></div>').join('');
-  const joins=Array.isArray(data.joinsThisMonth)?data.joinsThisMonth:[];
-  const labels=Array.isArray(data.joinLabels)?data.joinLabels:[];
-  const max=Math.max(1,...joins);
-  const bars=joins.map((count,index)=>{
-    const height=Math.max(3,Math.round((Number(count||0)/max)*100));
-    const day=Number(labels[index]||index+1);
-    const showLabel=day===1||day%5===0||day===joins.length;
-    return '<div title="'+esc('Day '+day+': '+count+' joined')+'" style="flex:1;min-width:3px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:150px;gap:5px"><div style="width:100%;height:'+height+'%;min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--petrol),var(--purple));opacity:'+(Number(count)>0?'1':'.28')+'"></div><span style="font-size:9px;color:var(--muted);height:12px">'+(showLabel?day:'')+'</span></div>';
-  }).join('');
+  let proAnalyticsMarkup='';
+  if(isPro){
+    try{
+      const analytics=await api('/api/dashboard/advanced-analytics?guildId='+encodeURIComponent(id));
+      const labels=Array.isArray(analytics.joinLabels)?analytics.joinLabels:[];
+      const chart=(heading,sub,values)=>{
+        const nums=Array.isArray(values)?values:[];
+        const max=Math.max(1,...nums);
+        const bars=nums.map((value,index)=>{
+          const day=Number(labels[index]||index+1),height=Math.max(3,Math.round((Number(value||0)/max)*100));
+          const show=day===1||day%5===0||day===nums.length;
+          return '<div title="'+esc('Day '+day+': '+Number(value||0))+'" style="flex:1;min-width:3px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:140px;gap:5px"><div style="width:100%;height:'+height+'%;min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--petrol),var(--purple));opacity:'+(Number(value)>0?'1':'.25')+'"></div><span style="font-size:9px;color:var(--muted);height:12px">'+(show?day:'')+'</span></div>';
+        }).join('');
+        return '<article class="card panel statistics-pro-chart"><div class="panel-head"><div><div class="panel-title">'+heading+'</div><div class="panel-sub">'+sub+'</div></div></div><div class="chart-bars">'+bars+'</div></article>';
+      };
+      proAnalyticsMarkup='<section class="statistics-pro-section"><div class="panel-head"><div><div class="panel-title">Pro analytics</div><div class="panel-sub">Daily engagement and community growth insights</div></div><span class="statistics-pro-tag">PRO</span></div><div class="statistics-pro-grid">'+
+        chart('Daily messages',Number(analytics.messagesThisMonthTotal||0).toLocaleString()+' messages this month',analytics.messagesThisMonth)+
+        chart('Member joins',Number(analytics.joinsThisMonthTotal||0).toLocaleString()+' joins this month',analytics.joinsThisMonth)+
+        chart('Member departures',Number(analytics.leavesThisMonthTotal||0).toLocaleString()+' departures this month',analytics.leavesThisMonth)+
+        '</div><p class="muted" style="margin-top:10px">Tracking began '+esc(analytics.trackingSince?new Date(analytics.trackingSince).toLocaleString():'when analytics tracking was enabled')+'. Older history is not reconstructed.</p></section>';
+    }catch(error){
+      console.warn('[dashboard] Pro analytics unavailable',error);
+      proAnalyticsMarkup='<section class="statistics-pro-section"><div class="panel-head"><div><div class="panel-title">Pro analytics</div><div class="panel-sub">Daily engagement and community growth insights</div></div><span class="statistics-pro-tag">PRO</span></div><p class="muted">Analytics are temporarily unavailable. Your standard statistics are still available.</p></section>';
+    }
+  }else{
+    const lockedCard=(name,desc)=>'<article class="statistics-pro-card is-locked"><span class="statistics-pro-tag">PRO</span><h3>'+name+'</h3><p>'+desc+'</p><p>Upgrade this server to Pro to unlock this insight.</p></article>';
+    proAnalyticsMarkup='<section class="statistics-pro-section"><div class="panel-head"><div><div class="panel-title">Pro insights</div><div class="panel-sub">Detailed daily activity and growth reports</div></div></div><div class="statistics-pro-grid">'+
+      lockedCard('Daily messages','Track how many messages your community sends each day.')+
+      lockedCard('Member joins','See daily member growth throughout the month.')+
+      lockedCard('Member departures','Track daily departures alongside new joins.')+
+      '</div><button type="button" class="select statistics-pro-upgrade" id="statisticsProUpgrade">View Pro plans</button></section>';
+  }
   body.innerHTML='<div class="stats">'+metricCards+'</div>'+
-    '<div class="card panel section statistics-essential-card"><div class="panel-head"><div><div class="panel-title">People who joined this month</div><div class="panel-sub">Daily joins recorded by SPIDEY BOT</div></div></div>'+
-    '<div style="display:flex;align-items:flex-end;gap:4px;min-height:180px;padding:12px 4px 0;border-bottom:1px solid var(--border)">'+bars+'</div>'+
-    '<div style="font-size:11px;color:var(--muted);margin-top:12px">Day of month · '+joins.reduce((sum,n)=>sum+Number(n||0),0)+' tracked joins this month</div></div>'+
     '<div class="card panel section statistics-essential-card"><div class="panel-head"><div><div class="panel-title">Server Statistics</div><div class="panel-sub">Live membership, online, channel and role counters.</div></div></div>'+
     '<div class="activity"><div class="activity-row"><div class="activity-icon">↗</div><div class="activity-main"><strong>Message tracking</strong><span>'+Number(data.messages||0).toLocaleString()+' human messages recorded since statistics tracking was deployed.</span></div></div>'+
     '<div class="activity-row"><div class="activity-icon">＋</div><div class="activity-main"><strong>Member growth</strong><span>Daily joins are recorded from deployment onwards. Older join history is not invented.</span></div></div>'+
-    '<div class="activity-row"><div class="activity-icon">♙</div><div class="activity-main"><strong>Role counts</strong><span>Moderator and administrator totals are calculated from members available to the bot and their Discord permissions.</span></div></div></div></div>';
+    '<div class="activity-row"><div class="activity-icon">♙</div><div class="activity-main"><strong>Role counts</strong><span>Moderator and administrator totals are calculated from members available to the bot and their Discord permissions.</span></div></div></div></div>'+proAnalyticsMarkup;
+  body.querySelector('#statisticsProUpgrade')?.addEventListener('click',()=>select('premium'));
 
   const counterData = await api('/api/dashboard/stat-channel-counters?guildId='+encodeURIComponent(id));
   const metricOptions = [
@@ -1557,20 +1551,6 @@ async function select(section){
      console.error('[dashboard] automation builder failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Automation Builder';description.textContent='Pro automation workflows';
      body.innerHTML=card('Automation Builder unavailable','Could not load automation workflows.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');
    }
-   return;
- }
- if(section==='advancedAnalytics'){
-   try{
-     const c=await load(id);
-     const tier=effectiveTier(c);
-     if(tier!=='pro'){
-       overview.hidden=true;workspace.hidden=false;title.textContent='Advanced Analytics';description.textContent='Exclusive insights for SpideyBot Pro servers.';
-       body.innerHTML=card('Advanced Analytics is a Pro feature','Upgrade this server to Pro to unlock detailed engagement and growth reports.','<div class="plan-lock-card gold"><div class="plan-lock-icon">📊</div><h3>Unlock Advanced Analytics</h3><p>See daily message activity, member joins and departures, and deeper community growth trends.</p><button type="button" class="primary" id="analyticsUpgradeBtn">View Pro plans</button></div>');
-       document.getElementById('analyticsUpgradeBtn')?.addEventListener('click',()=>select('premium'));
-       return;
-     }
-     await renderAdvancedAnalytics(id);
-   }catch(err){console.error('[dashboard] advanced analytics failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Advanced Analytics';description.textContent='Pro server analytics';body.innerHTML=card('Analytics unavailable','Could not load advanced analytics.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
    return;
  }
  if(section==='statistics'){
