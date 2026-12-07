@@ -1452,7 +1452,7 @@ async function renderStatistics(id){
     }
   }else{
     const lockedCard=(name,desc)=>'<article class="statistics-pro-card is-locked"><span class="statistics-pro-tag">PRO</span><h3>'+name+'</h3><p>'+desc+'</p><p>Upgrade this server to Pro to unlock this insight.</p></article>';
-    proAnalyticsMarkup='<section class="statistics-pro-section"><div class="panel-head"><div><div class="panel-title">Advanced insights</div><div class="panel-sub">Detailed daily activity and growth reports</div></div></div><div class="statistics-pro-grid">'+
+    proAnalyticsMarkup='<section class="statistics-pro-section"><div class="panel-head"><div><div class="panel-title">Pro insights</div><div class="panel-sub">Detailed daily activity and growth reports</div></div></div><div class="statistics-pro-grid">'+
       lockedCard('Daily messages','Track how many messages your community sends each day.')+
       lockedCard('Member joins','See daily member growth throughout the month.')+
       lockedCard('Member departures','Track daily departures alongside new joins.')+
