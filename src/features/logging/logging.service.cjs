@@ -60,7 +60,7 @@ class LoggingService {
     const logChannel = guild.channels.cache.get(this.getMessageLogChannel(guild.id));
     if (!logChannel) return;
 
-    const content = message.content || '*No text content*';
+    const content = '*Message text unavailable (Message Content intent disabled)*';
     const attachmentCount = message.attachments?.size || 0;
 
     const embed = new EmbedBuilder()
@@ -94,8 +94,8 @@ class LoggingService {
         { name: 'Author', value: newMessage.author?.tag || 'Unknown', inline: true },
         { name: 'Channel', value: `<#${newMessage.channel.id}>`, inline: true },
         { name: 'Message ID', value: newMessage.id, inline: true },
-        { name: 'Before', value: (oldMessage.content || '*empty*').substring(0, 500) },
-        { name: 'After', value: (newMessage.content || '*empty*').substring(0, 500) }
+        { name: 'Before', value: '*Message text unavailable (Message Content intent disabled)*' },
+        { name: 'After', value: '*Message text unavailable (Message Content intent disabled)*' }
       )
       .setTimestamp();
 
@@ -118,7 +118,7 @@ class LoggingService {
       if (deleteEntry) deleter = deleteEntry.executor.tag;
     } catch (e) { /* Audit log may not be available */ }
 
-    const msgPreviews = messages.first(5).map(m => m.content?.substring(0, 100) || '*image/attachment*').join('\n');
+    const msgPreviews = '*Message text unavailable (Message Content intent disabled)*';
 
     const embed = new EmbedBuilder()
       .setColor(0xED4245)
