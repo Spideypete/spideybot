@@ -1,4 +1,5 @@
 import { renderAutomationBuilder } from './automation-builder.js';
+import { renderSupportCenter } from './support-center.js';
 
 // Right-side toast notifications, replacing blocking browser alert popups.
 (function installSpideyToasts(){
@@ -1404,6 +1405,9 @@ async function buildNavigation(){
    if(!visible.length)return;
    addSidebarGroup(group[0],visible.map(f=>({feature:f})),c);
  });
+ addSidebarGroup('Support',[
+   {section:'support',label:'Support',icon:'chats-circle',onClick:()=>select('support')}
+ ],c);
 }
 
 async function renderStatistics(id){
@@ -1537,6 +1541,11 @@ async function select(section){
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
  const id=guildId();
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
+ if(section==='support'){
+   try{await renderSupportCenter({id,api,body,overview,workspace,title,description});}
+   catch(err){console.error('[dashboard] support center failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Support';description.textContent='Contact SPIDEY BOT support.';body.innerHTML=card('Support unavailable','Could not load the support center.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
+   return;
+ }
  if(section==='automation'){
    try{
      const c=await load(id);
