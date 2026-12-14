@@ -41,7 +41,8 @@ test('does not remove a role that was not assigned by the bot', async () => {
   await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], assignedLiveRoleIds: [], platform: 'twitch' }, false);
   assert.deepEqual(calls, []);
 });
-\ntest('does not duplicate an already assigned Live role', async () => {
+
+test('does not duplicate an already assigned Live role', async () => {
   const { guild, calls } = fixture(true);
   await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], platform: 'twitch' }, true);
   assert.deepEqual(calls, []);
