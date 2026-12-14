@@ -3,6 +3,7 @@
 const axios = require('axios');
 const dns = require('node:dns').promises;
 const net = require('node:net');
+const https = require('node:https');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
 const MAX_DIMENSION = 1920;
@@ -58,12 +59,15 @@ async function fetchSafeImage(source) {
   if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) {
     throw new Error('Image host resolves to a private or local address.');
   }
+  const pinned = addresses[0];
+  const agent = new https.Agent({ lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family) });
   const response = await axios.get(url.toString(), {
     responseType: 'arraybuffer',
     timeout: 7000,
     maxRedirects: 0,
     maxContentLength: MAX_REMOTE_BYTES,
     maxBodyLength: MAX_REMOTE_BYTES,
+    httpsAgent: agent,
     validateStatus: status => status >= 200 && status < 300,
     headers: { Accept: 'image/png,image/jpeg,image/webp,image/gif' }
   });
@@ -92,13 +96,15 @@ function normalizeTemplate(input) {
   const height = clamp(source.height, 180, MAX_DIMENSION, DEFAULT_TEMPLATE.height);
   const layers = Array.isArray(source.layers) ? source.layers.slice(0, MAX_LAYERS) : DEFAULT_TEMPLATE.layers;
   const allowed = new Set(['text', 'avatar', 'image', 'rect']);
+  let imageLayers = 0;
   return {
     enabled: source.enabled !== false,
     width, height,
     background: safeColour(source.background, DEFAULT_TEMPLATE.background),
     layers: layers.map((raw, index) => {
       const item = raw && typeof raw === 'object' ? raw : {};
-      const type = allowed.has(item.type) ? item.type : 'text';
+      let type = allowed.has(item.type) ? item.type : 'text';
+      if (type === 'image' && imageLayers++ >= 5) type = 'text';
       return {
         id: String(item.id || 'layer-' + index).slice(0, 64),
         type,
