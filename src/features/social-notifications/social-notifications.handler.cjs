@@ -182,6 +182,28 @@ async function sendLiveNotification(guild, notification, streamData) {
   }
 }
 
+async function syncLiveRoles(guild, notification, isLive) {
+  if (!notification?.memberId || !Array.isArray(notification.liveRoleIds) || !notification.liveRoleIds.length) return;
+  const member = await guild.members.fetch(String(notification.memberId)).catch(() => null);
+  if (!member) {
+    console.warn('[Social Live Roles] Selected Discord member is no longer in the server:', notification.memberId);
+    return;
+  }
+  for (const roleId of notification.liveRoleIds) {
+    const role = guild.roles.cache.get(String(roleId)) || await guild.roles.fetch(String(roleId)).catch(() => null);
+    if (!role || !role.editable) {
+      console.warn('[Social Live Roles] Role is missing or above the bot role:', roleId);
+      continue;
+    }
+    try {
+      if (isLive && !member.roles.cache.has(role.id)) await member.roles.add(role, 'Creator went live on ' + notification.platform);
+      if (!isLive && member.roles.cache.has(role.id)) await member.roles.remove(role, 'Creator ended their ' + notification.platform + ' stream');
+    } catch (error) {
+      console.error('[Social Live Roles] Could not ' + (isLive ? 'add' : 'remove') + ' role ' + role.name + ':', error.message);
+    }
+  }
+}
+
 async function pollGuild(guildId, client) {
   const guild = client?.guilds?.cache?.get(guildId);
   if (!guild) return;
@@ -204,8 +226,12 @@ async function pollGuild(guildId, client) {
       if(streamData.error){console.warn('[SOCIAL ALERT]',notification.platform,notification.username,streamData.error);continue;}
       const status = socialNotificationsService.updateStreamStatus(guildId, notification.platform, notification.username, streamData.isLive, streamData.title);
       if (status.wentLive && streamData.isLive) {
+        await syncLiveRoles(guild, status.notification, true);
         await sendLiveNotification(guild, status.notification, streamData);
-        results.push({ notification: status.notification.username, platform: notification.platform, wentLive: true });
+        results.push({ notification: status.notification.username, platform: notification.platform, wentLive: true, liveRolesAssigned: status.notification.liveRoleIds?.length || 0 });
+      } else if (status.wentOffline) {
+        await syncLiveRoles(guild, status.notification, false);
+        results.push({ notification: status.notification.username, platform: notification.platform, wentOffline: true, liveRolesRemoved: status.notification.liveRoleIds?.length || 0 });
       }
     } catch (err) {
       console.error(`Poll error for ${notification.platform}/${notification.username}:`, err.message);
