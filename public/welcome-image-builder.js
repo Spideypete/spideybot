@@ -38,7 +38,7 @@ function mount(options){
  <div class="sib-tabs"><button type="button" data-kind="welcome" class="active">Welcome card</button><button type="button" data-kind="goodbye">Goodbye card</button></div>
  <div class="sib-grid">
   <div class="sib-panel"><h4>LAYERS</h4><div class="sib-layers"></div><div class="sib-toolbar"><button type="button" data-add="text">+ Text</button><button type="button" data-add="avatar">+ Avatar</button><button type="button" data-add="rect">+ Shape</button><button type="button" data-add="image">+ Image</button></div></div>
-  <div class="sib-panel"><h4>LIVE CANVAS · 960 × 540</h4><div class="sib-canvas-shell"><canvas width="960" height="540"></canvas></div><div class="sib-status" aria-live="polite">Drag a layer on the canvas to reposition it.</div></div>
+  <div class="sib-panel"><h4>LIVE CANVAS</h4><div class="sib-fields sib-canvas-settings"><label>Width<input data-canvas-field="width" type="number" min="320" max="1920" value="960"></label><label>Height<input data-canvas-field="height" type="number" min="180" max="1920" value="540"></label><label>Background<input data-canvas-field="background" type="color" value="#171923"></label></div><div class="sib-canvas-shell"><canvas width="960" height="540"></canvas></div><div class="sib-status" aria-live="polite">Drag a layer on the canvas to reposition it.</div></div>
   <div class="sib-panel"><h4>SELECTED LAYER</h4><div class="sib-fields"></div><div class="sib-toolbar"><button type="button" data-delete>Delete layer</button></div></div>
  </div>
  <div class="sib-actions"><button type="button" data-reset>Reset this card</button><button type="button" class="sib-save" data-save>Save both image templates</button></div>
@@ -49,7 +49,7 @@ function mount(options){
  const current=()=>templates[kind], layer=()=>current().layers[selected];
  const say=t=>status.textContent=t;
  function draw(){
-  const t=current();canvas.width=t.width;canvas.height=t.height;ctx.clearRect(0,0,t.width,t.height);ctx.fillStyle=t.background;ctx.fillRect(0,0,t.width,t.height);
+  const t=current();canvas.width=t.width;canvas.height=t.height;wrap.querySelector('[data-canvas-field=width]').value=t.width;wrap.querySelector('[data-canvas-field=height]').value=t.height;wrap.querySelector('[data-canvas-field=background]').value=t.background;ctx.clearRect(0,0,t.width,t.height);ctx.fillStyle=t.background;ctx.fillRect(0,0,t.width,t.height);
   t.layers.forEach((l,i)=>{ctx.save();ctx.globalAlpha=Number(l.opacity??1);const x=l.x-l.width/2,y=l.y-l.height/2;
    if(l.type==='rect'){ctx.fillStyle=l.fill||'#ffffff';const r=Math.min(Number(l.radius)||0,l.width/2,l.height/2);ctx.beginPath();ctx.roundRect(x,y,l.width,l.height,r);ctx.fill();}
    if(l.type==='avatar'){ctx.beginPath();ctx.arc(l.x,l.y,Math.min(l.width,l.height)/2,0,Math.PI*2);ctx.fillStyle='#5865f2';ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('●',l.x,l.y);}
@@ -58,7 +58,7 @@ function mount(options){
    if(i===selected){ctx.globalAlpha=1;ctx.strokeStyle='#4bb9ed';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(x,y,l.width,l.height);ctx.setLineDash([]);ctx.fillStyle='#4bb9ed';ctx.fillRect(x-5,y-5,10,10);ctx.fillRect(x+l.width-5,y+l.height-5,10,10);}
    ctx.restore();
   });
-  layersEl.innerHTML='';t.layers.forEach((l,i)=>{const row=document.createElement('div');row.className='sib-layer'+(i===selected?' active':'');row.innerHTML='<span>'+esc(l.type.toUpperCase())+' · '+esc(l.id)+'</span><button type="button" aria-label="Move layer up">↑</button>';row.addEventListener('click',()=>{selected=i;draw();renderFields();});row.querySelector('button').addEventListener('click',e=>{e.stopPropagation();if(i>0){const a=t.layers.splice(i,1)[0];t.layers.splice(i-1,0,a);selected=i-1;draw();renderFields();}});layersEl.appendChild(row);});
+  layersEl.innerHTML='';t.layers.forEach((l,i)=>{const row=document.createElement('div');row.className='sib-layer'+(i===selected?' active':'');row.innerHTML='<span>'+esc(l.type.toUpperCase())+' · '+esc(l.id)+'</span><span><button type="button" data-up aria-label="Move layer up">↑</button><button type="button" data-down aria-label="Move layer down">↓</button></span>';row.addEventListener('click',()=>{selected=i;draw();renderFields();});row.querySelector('[data-up]').addEventListener('click',e=>{e.stopPropagation();if(i>0){const a=t.layers.splice(i,1)[0];t.layers.splice(i-1,0,a);selected=i-1;draw();renderFields();}});row.querySelector('[data-down]').addEventListener('click',e=>{e.stopPropagation();if(i<t.layers.length-1){const a=t.layers.splice(i,1)[0];t.layers.splice(i+1,0,a);selected=i+1;draw();renderFields();}});layersEl.appendChild(row);});
  }
  function field(label,key,value,type='text',attrs=''){return '<label>'+label+'<input data-field="'+key+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';}
  function renderFields(){
@@ -85,6 +85,7 @@ function mount(options){
    }catch(error){say(error.message||'Image upload failed.');}
   });
  }
+ wrap.querySelectorAll('[data-canvas-field]').forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.canvasField;if(key==='background')current().background=input.value;else{const n=Number(input.value);if(!Number.isFinite(n))return;current()[key]=Math.max(key==='width'?320:180,Math.min(1920,n));}draw();}));
  wrap.querySelectorAll('[data-kind]').forEach(btn=>btn.addEventListener('click',()=>{kind=btn.dataset.kind;selected=0;wrap.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===btn));draw();renderFields();}));
  wrap.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(current().layers.length>=MAX_LAYERS){say('Maximum of 30 layers per card.');return;}const n=current().layers.length;const item={id:type+'-'+(n+1),type,x:480,y:270,width:type==='avatar'?120:300,height:type==='avatar'?120:70,opacity:1,radius:type==='avatar'?60:12,fill:'#168acb',color:'#ffffff',text:'Your text here',fontSize:30,fontWeight:'700',align:'center',imageUrl:''};current().layers.push(item);selected=n;draw();renderFields();}));
  wrap.querySelector('[data-delete]').addEventListener('click',()=>{if(current().layers.length<=1){say('Keep at least one layer on the card.');return;}current().layers.splice(selected,1);selected=Math.max(0,selected-1);draw();renderFields();});
