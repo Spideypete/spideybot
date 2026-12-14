@@ -8037,7 +8037,7 @@ app.post('/api/welcome-image-builder/upload', async (req, res) => {
     const buffer = Buffer.from(match[2], 'base64');
     if (!buffer.length || buffer.length > 500 * 1024) return res.status(413).json({ success: false, error: 'Image uploads are limited to 500 KB.' });
     const mime = detectWelcomeImageMime(buffer);
-    if (mime !== match[1]) return res.status(400).json({ success: false, error: 'Image content does not match its file type.' });
+    if (!mime || mime.split('/')[1] !== match[1]) return res.status(400).json({ success: false, error: 'Image content does not match its file type.' });
     await require('./services/welcome-image-renderer.cjs').validateImageBuffer(buffer);
     const fileId = crypto.randomUUID();
     const target = welcomeImageUploadPath(guildId, fileId);
