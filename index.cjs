@@ -8032,7 +8032,7 @@ app.post('/api/welcome-image-builder/upload', async (req, res) => {
   if (!await authorizeWelcomeImageGuild(req, res, guildId)) return;
   try {
     const dataUrl = String(req.body?.dataUrl || '');
-    const match = dataUrl.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+    const match = dataUrl.match(new RegExp('^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$'));
     if (!match) return res.status(400).json({ success: false, error: 'Upload a valid PNG, JPG or WEBP image.' });
     const buffer = Buffer.from(match[2], 'base64');
     if (!buffer.length || buffer.length > 500 * 1024) return res.status(413).json({ success: false, error: 'Image uploads are limited to 500 KB.' });
