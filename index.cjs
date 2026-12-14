@@ -44,6 +44,7 @@ const express = require("express");
 const helmet = require('helmet');
 const session = require("express-session");
 const { createSqliteSessionStore } = require("./services/sqlite-session-store.cjs");
+const { createSupportTicketStore } = require("./services/support-tickets.cjs");
 const axios = require("axios");
 const {
   RateLimiter,
@@ -686,6 +687,12 @@ console.log(`🔐 OAuth Redirect URI: ${REDIRECT_URI || 'dynamic per-request'}`)
 
 // ============== CONFIG MANAGEMENT ==============
 const configFile = path.join(__dirname, "config.json");
+
+const supportTicketFile = process.env.SPIDEYBOT_SUPPORT_TICKETS_PATH
+  || (process.env.SPIDEYBOT_CONFIG_PATH
+    ? path.join(path.dirname(path.resolve(process.env.SPIDEYBOT_CONFIG_PATH)), 'spideybot-support-tickets.json')
+    : path.join(__dirname, '.local', 'spideybot-support-tickets.json'));
+const supportTicketStore = createSupportTicketStore({ filePath: supportTicketFile });
 
 function logModAction(guild, action, mod, target, reason) {
   addActivity(guild.id, "🛡️", mod.username || mod.name, `${action} ${target}`);
@@ -6258,6 +6265,144 @@ app.get("/api/dashboard/servers", async (req, res) => {
     if(user.id&&user.avatar){const ext=String(user.avatar).startsWith("a_")?"gif":"png";avatarUrl="https://cdn.discordapp.com/avatars/"+user.id+"/"+user.avatar+"."+ext+"?size=128";}
     res.json({user:{...user,avatarUrl},servers});
   } catch(err){console.error("[dashboard/servers] error:",err);res.status(500).json({error:"Failed to load dashboard servers"});}
+});
+
+// ============== SPIDEY SUPPORT TICKETS ==============
+const supportTicketSubmissionTimes = new Map();
+function isSupportOwner(req) {
+  return !!req.session?.authenticated && (isTestingOwnerSession(req) || isConfiguredOwner(req.session.user?.id));
+}
+function canAccessSupportGuild(req, guildId) {
+  return !!req.session?.authenticated
+    && Array.isArray(req.session.guilds)
+    && req.session.guilds.some(guild => String(guild.id) === String(guildId));
+}
+function canAccessSupportTicket(req, ticket) {
+  return !!ticket && (isSupportOwner(req) || canAccessSupportGuild(req, ticket.guildId));
+}
+function supportTicketImageFromDataUrl(value) {
+  if (!value) return null;
+  if (typeof value !== 'string' || value.length > 760000) throw new Error('Screenshot must be a PNG, JPG or WebP image under 550 KB.');
+  const match = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error('Screenshot must be a PNG, JPG or WebP image.');
+  const buffer = Buffer.from(match[2], 'base64');
+  if (!buffer.length || buffer.length > 550 * 1024) throw new Error('Screenshot must be under 550 KB.');
+  const valid = match[1] === 'png'
+    ? buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    : match[1] === 'jpeg'
+      ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+      : buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (!valid) throw new Error('The uploaded file is not a valid supported image.');
+  return { mimeType: 'image/' + match[1], base64: match[2] };
+}
+
+app.post('/api/support/tickets', (req, res) => {
+  if (!req.session?.authenticated || !req.session?.user?.id) return res.status(401).json({ error: 'Sign in with Discord to contact support.' });
+  const guildId = String(req.body?.guildId || '').trim();
+  if (!/^\d{17,20}$/.test(guildId) || !canAccessSupportGuild(req, guildId)) return res.status(403).json({ error: 'You must be a server administrator to open a ticket for this server.' });
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return res.status(404).json({ error: 'SPIDEY BOT is not currently in this Discord server.' });
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim();
+  if (title.length < 4 || title.length > 120) return res.status(400).json({ error: 'Issue title must be between 4 and 120 characters.' });
+  if (description.length < 10 || description.length > 5000) return res.status(400).json({ error: 'Please describe the issue in at least 10 characters (maximum 5,000).' });
+  const userId = String(req.session.user.id);
+  const lastSubmitted = supportTicketSubmissionTimes.get(userId) || 0;
+  if (Date.now() - lastSubmitted < 15000) return res.status(429).json({ error: 'Please wait a few seconds before opening another ticket.' });
+  let screenshot;
+  try { screenshot = supportTicketImageFromDataUrl(req.body?.screenshotDataUrl); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  try {
+    const ticket = supportTicketStore.create({
+      guildId, guildName: guild.name, userId,
+      username: req.session.user.username || 'Discord user',
+      title, description, screenshot
+    });
+    supportTicketSubmissionTimes.set(userId, Date.now());
+    return res.status(201).json({ success: true, ticket });
+  } catch (error) {
+    console.error('[support] ticket creation failed:', error);
+    return res.status(500).json({ error: 'Could not save your support ticket. Please try again.' });
+  }
+});
+
+app.get('/api/support/tickets', (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
+  const guildId = String(req.query.guildId || '').trim();
+  if (!canAccessSupportGuild(req, guildId)) return res.status(403).json({ error: 'You must be a server administrator to view this server’s support tickets.' });
+  return res.json({ tickets: supportTicketStore.list({ guildId }) });
+});
+
+app.get('/api/support/tickets/:ticketId', (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
+  const ticket = supportTicketStore.get(req.params.ticketId);
+  if (!canAccessSupportTicket(req, ticket)) return res.status(ticket ? 403 : 404).json({ error: ticket ? 'Access denied' : 'Ticket not found' });
+  const { screenshot, ...safe } = ticket;
+  return res.json({ ticket: { ...safe, hasScreenshot: !!screenshot } });
+});
+
+app.post('/api/support/tickets/:ticketId/replies', (req, res) => {
+  if (!req.session?.authenticated || !req.session?.user?.id) return res.status(401).json({ error: 'Not authenticated' });
+  const ticket = supportTicketStore.get(req.params.ticketId);
+  if (!canAccessSupportTicket(req, ticket)) return res.status(ticket ? 403 : 404).json({ error: ticket ? 'Access denied' : 'Ticket not found' });
+  if (isSupportOwner(req)) return res.status(403).json({ error: 'Use the Owner Dashboard to reply as Spidey.' });
+  const message = String(req.body?.message || '').trim();
+  if (message.length < 1 || message.length > 5000) return res.status(400).json({ error: 'Reply must be between 1 and 5,000 characters.' });
+  const updated = supportTicketStore.reply(ticket.id, { authorType: 'user', authorId: req.session.user.id, authorName: req.session.user.username || 'Discord user', body: message });
+  return res.json({ success: true, ticket: updated });
+});
+
+app.get('/api/support/tickets/:ticketId/screenshot', (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).end();
+  const ticket = supportTicketStore.get(req.params.ticketId);
+  if (!canAccessSupportTicket(req, ticket)) return res.status(ticket ? 403 : 404).end();
+  const screenshot = supportTicketStore.screenshot(req.params.ticketId);
+  if (!screenshot) return res.status(404).end();
+  res.set('Cache-Control', 'private, no-store');
+  res.type(screenshot.mimeType).send(Buffer.from(screenshot.base64, 'base64'));
+});
+
+app.get('/api/owner/support/tickets', (req, res) => {
+  if (!isSupportOwner(req)) return res.status(req.session?.authenticated ? 403 : 401).json({ error: 'Owner access only.' });
+  const status = String(req.query.status || 'all');
+  if (!['all', 'open', 'in_progress', 'closed'].includes(status)) return res.status(400).json({ error: 'Invalid ticket status filter.' });
+  const tickets = supportTicketStore.list({ status });
+  return res.json({
+    tickets,
+    counts: {
+      total: supportTicketStore.list().length,
+      open: supportTicketStore.list({ status: 'open' }).length,
+      inProgress: supportTicketStore.list({ status: 'in_progress' }).length,
+      closed: supportTicketStore.list({ status: 'closed' }).length
+    }
+  });
+});
+
+app.get('/api/owner/support/tickets/:ticketId', (req, res) => {
+  if (!isSupportOwner(req)) return res.status(req.session?.authenticated ? 403 : 401).json({ error: 'Owner access only.' });
+  const ticket = supportTicketStore.get(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
+  const { screenshot, ...safe } = ticket;
+  return res.json({ ticket: { ...safe, hasScreenshot: !!screenshot } });
+});
+
+app.post('/api/owner/support/tickets/:ticketId/replies', (req, res) => {
+  if (!isSupportOwner(req)) return res.status(req.session?.authenticated ? 403 : 401).json({ error: 'Owner access only.' });
+  const message = String(req.body?.message || '').trim();
+  if (message.length < 1 || message.length > 5000) return res.status(400).json({ error: 'Reply must be between 1 and 5,000 characters.' });
+  const ticket = supportTicketStore.get(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
+  const updated = supportTicketStore.reply(ticket.id, { authorType: 'spidey', authorId: req.session.user.id, authorName: 'Spidey', body: message });
+  return res.json({ success: true, ticket: updated });
+});
+
+app.patch('/api/owner/support/tickets/:ticketId/status', (req, res) => {
+  if (!isSupportOwner(req)) return res.status(req.session?.authenticated ? 403 : 401).json({ error: 'Owner access only.' });
+  const status = String(req.body?.status || '');
+  if (!['open', 'in_progress', 'closed'].includes(status)) return res.status(400).json({ error: 'Invalid ticket status.' });
+  const updated = supportTicketStore.setStatus(req.params.ticketId, status);
+  if (!updated) return res.status(404).json({ error: 'Ticket not found.' });
+  return res.json({ success: true, ticket: updated });
 });
 
 // ============== OWNER DASH API ==============
