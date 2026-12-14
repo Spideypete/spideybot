@@ -23,7 +23,7 @@ async function removeLiveRoles(client, guildId, notification) {
   if (!guild || !notification?.memberId) return;
   const member = await guild.members.fetch(String(notification.memberId)).catch(() => null);
   if (!member) return;
-  for (const roleId of (Array.isArray(notification.liveRoleIds) ? notification.liveRoleIds : [])) {
+  for (const roleId of (Array.isArray(notification.assignedLiveRoleIds) ? notification.assignedLiveRoleIds : [])) {
     if (member.roles.cache.has(String(roleId))) await member.roles.remove(String(roleId), 'Social stream ended or monitoring was stopped').catch(error => console.warn('[Social Live Roles] Could not remove role:', error.message));
   }
 }
@@ -51,7 +51,7 @@ router.get('/:guildId', auth, requireGuildAccess, (req, res) => {
   });
 });
 
-router.post('/:guildId', auth, requireGuildAccess, express.json(), (req, res) => {
+router.post('/:guildId', auth, requireGuildAccess, express.json(), async (req, res) => {
   const { guildId } = req.params;
   const { platform, username, channelId, memberId, liveRoleIds } = req.body;
 
@@ -61,6 +61,14 @@ router.post('/:guildId', auth, requireGuildAccess, express.json(), (req, res) =>
       return res.status(400).json({ success: false, error: 'Provide a notification or configuration update' });
     }
     socialNotificationsService.setConfig(guildId, req.body);
+    if (req.body?.enabled === false) {
+      const active = socialNotificationsService.getNotifications(guildId).filter(n => n.isLive);
+      for (const notification of active) {
+        await removeLiveRoles(req.app.locals.discordClient, guildId, notification);
+        socialNotificationsService.setAssignedLiveRoles(guildId, notification.platform, notification.username, []);
+        socialNotificationsService.updateStreamStatus(guildId, notification.platform, notification.username, false, notification.streamTitle);
+      }
+    }
     return res.json({ success: true, config: socialNotificationsService.getConfig(guildId) });
   }
 
@@ -138,6 +146,7 @@ router.post('/:guildId/:platform/:username/toggle', auth, requireGuildAccess, ex
     const result = socialNotificationsService.toggleNotification(guildId, platform, decodeURIComponent(username));
     if (result.success && !result.notification.enabled && result.notification.isLive) {
       await removeLiveRoles(req.app.locals.discordClient, guildId, result.notification);
+      socialNotificationsService.setAssignedLiveRoles(guildId, platform, decodeURIComponent(username), []);
       socialNotificationsService.updateStreamStatus(guildId, platform, decodeURIComponent(username), false, result.notification.streamTitle);
     }
     if (!result.success) {
