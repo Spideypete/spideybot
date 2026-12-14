@@ -80,6 +80,8 @@ function addNotification(guildId, notification) {
     platform: notification.platform,
     username: notification.username,
     channelId: notification.channelId,
+    memberId: notification.memberId || null,
+    liveRoleIds: Array.isArray(notification.liveRoleIds) ? [...new Set(notification.liveRoleIds.map(String))] : [],
     pingRoleId: notification.pingRoleId || null,
     enabled: notification.enabled !== false,
     lastChecked: null,
@@ -166,6 +168,17 @@ function getNotifications(guildId) {
   return sn.notifications || [];
 }
 
+function setAssignedLiveRoles(guildId, platform, username, roleIds) {
+  const sn = getSocialNotifications(guildId);
+  const notification = (sn.notifications || []).find(n => n.platform === platform && n.username.toLowerCase() === username.toLowerCase());
+  if (!notification) return { success: false, error: 'Notification not found.' };
+  notification.assignedLiveRoleIds = [...new Set((Array.isArray(roleIds) ? roleIds : []).map(String))];
+  const guildConfig = getGuildConfig(guildId);
+  guildConfig.socialNotifications = sn;
+  saveGuildConfig(guildId, guildConfig);
+  return { success: true, notification };
+}
+
 function updateStreamStatus(guildId, platform, username, isLive, title) {
   const sn = getSocialNotifications(guildId);
   if (!sn.notifications) return { success: false, error: 'No notifications configured.' };
@@ -192,7 +205,8 @@ function updateStreamStatus(guildId, platform, username, isLive, title) {
     wasLive,
     isLive,
     notification,
-    wentLive: !wasLive && isLive
+    wentLive: !wasLive && isLive,
+    wentOffline: wasLive && !isLive
   };
 }
 
@@ -205,5 +219,6 @@ module.exports = {
   getEnabledNotifications,
   getNotifications,
   updateStreamStatus,
+  setAssignedLiveRoles,
   updateFeedStatus
 };
