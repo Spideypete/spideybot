@@ -87,7 +87,7 @@ function replaceTokens(value, member, guild, mode) {
     .replace(/\{displayname\}/gi, member?.displayName || member?.user?.username || '')
     .replace(/\{user\}/gi, member?.user?.username || '')
     .replace(/\{server\}/gi, guild?.name || '')
-    .replace(/\{membercount\}/gi, String(mode === 'goodbye' ? Math.max(0, Number(guild?.memberCount || 1) - 1) : Number(guild?.memberCount || 0)))
+    .replace(/\{membercount\}/gi, String(Number(guild?.memberCount || 0)))
     .replace(/\{userId\}/gi, member?.id || '')
     .replace(/\{boostCount\}/gi, String(guild?.premiumSubscriptionCount || 0))
     .replace(/\{[^}]+\}/g, '');
