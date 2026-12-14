@@ -146,6 +146,14 @@ function loadGuildUpload(guildId, fileId) {
   try { const stat = fs.statSync(filePath); if (!stat.isFile() || stat.size > MAX_REMOTE_BYTES) return null; return fs.readFileSync(filePath); }
   catch (_) { return null; }
 }
+async function validateImageBuffer(buffer) {
+  const image = await loadImage(buffer);
+  if (!image.width || !image.height || image.width > 4096 || image.height > 4096 || image.width * image.height > 16000000) {
+    throw new Error('Image dimensions must be 4096 × 4096 pixels or smaller (16 megapixels maximum).');
+  }
+  return true;
+}
+
 async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome') {
   const template = normalizeTemplate(inputTemplate);
   const canvas = createCanvas(template.width, template.height);
@@ -203,4 +211,4 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
   }
   return Buffer.from(await canvas.encode('png'));
 }
-module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, loadGuildUpload };
+module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, loadGuildUpload, validateImageBuffer };
