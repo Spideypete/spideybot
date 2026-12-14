@@ -1,4 +1,7 @@
 const { ServerMessagesService } = require('./server-messages.service.cjs')
+const { AttachmentBuilder } = require('discord.js')
+const subscriptionManager = require('../../../services/subscription.manager.js')
+const { renderWelcomeImage, normalizeTemplate } = require('../../../services/welcome-image-renderer.cjs')
 
 let service = null
 
@@ -152,7 +155,26 @@ async function handleGuildMemberAdd(member) {
     const embeds = [msgData.embed, msgData.bannerEmbed].filter(Boolean)
     if (embeds.length) payload.embeds = embeds
 
-    if (!payload.content && !payload.embeds) return
+    // Pro image templates are rendered on the bot host. If rendering fails,
+    // preserve the existing text/embed welcome or goodbye message.
+    try {
+      if (subscriptionManager.getGuildTier(member.guild.id) === 'pro') {
+        const settings = await service.getConfig(member.guild.id)
+        const template = settings.welcomeImageTemplate
+        if (template && template.enabled !== false) {
+          const png = await renderWelcomeImage(normalizeTemplate(template), member, member.guild, 'welcome')
+          payload.files = [new AttachmentBuilder(png, { name: 'spidey-welcome.png' })]
+          payload.embeds = [...(payload.embeds || []), {
+            color: 0x1596a6,
+            image: { url: 'attachment://spidey-welcome.png' }
+          }]
+        }
+      }
+    } catch (renderError) {
+      console.error('[ServerMessages] welcome image rendering failed; using existing message:', renderError.message)
+    }
+
+    if (!payload.content && !payload.embeds && !payload.files) return
 
     await channel.send(payload)
   } catch (error) {
@@ -183,7 +205,26 @@ async function handleGuildMemberRemove(member) {
     const embeds = [msgData.embed, msgData.bannerEmbed].filter(Boolean)
     if (embeds.length) payload.embeds = embeds
 
-    if (!payload.content && !payload.embeds) return
+    // Pro image templates are rendered on the bot host. If rendering fails,
+    // preserve the existing text/embed welcome or goodbye message.
+    try {
+      if (subscriptionManager.getGuildTier(member.guild.id) === 'pro') {
+        const settings = await service.getConfig(member.guild.id)
+        const template = settings.goodbyeImageTemplate
+        if (template && template.enabled !== false) {
+          const png = await renderWelcomeImage(normalizeTemplate(template), member, member.guild, 'goodbye')
+          payload.files = [new AttachmentBuilder(png, { name: 'spidey-goodbye.png' })]
+          payload.embeds = [...(payload.embeds || []), {
+            color: 0x1596a6,
+            image: { url: 'attachment://spidey-goodbye.png' }
+          }]
+        }
+      }
+    } catch (renderError) {
+      console.error('[ServerMessages] goodbye image rendering failed; using existing message:', renderError.message)
+    }
+
+    if (!payload.content && !payload.embeds && !payload.files) return
 
     await channel.send(payload)
   } catch (error) {

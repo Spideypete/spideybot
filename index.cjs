@@ -8005,6 +8005,67 @@ app.get("/api/config/:guildId", (req, res) => {
   res.json(config.guilds[guildId] || {});
 });
 
+const WELCOME_IMAGE_UPLOAD_ROOT = path.join(
+  path.dirname(process.env.SPIDEYBOT_CONFIG_PATH || path.join(__dirname, 'config.json')),
+  'welcome-image-uploads'
+);
+function welcomeImageUploadPath(guildId, fileId) {
+  if (!/^[0-9]{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
+  return path.join(WELCOME_IMAGE_UPLOAD_ROOT, String(guildId), String(fileId) + '.img');
+}
+function detectWelcomeImageMime(buffer) {
+  if (buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png';
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
+  return '';
+}
+async function authorizeWelcomeImageGuild(req, res, guildId) {
+  if (!req.session?.authenticated) { res.status(401).json({ success: false, error: 'Not authenticated' }); return false; }
+  const testingGuildAccess = isSpideyTestingHost(req) && Boolean(client.guilds.cache.get(String(guildId)));
+  const sessionGuildAccess = await hasFreshAdminGuildAccess(req, guildId);
+  if (!(testingGuildAccess || sessionGuildAccess)) { res.status(403).json({ success: false, error: 'Administrator access to this server is required.' }); return false; }
+  if (subscriptionManager.getGuildPlanPolicy(guildId).tier !== 'pro') { res.status(403).json({ success: false, error: 'The Dynamic Image Builder requires Pro.' }); return false; }
+  return true;
+}
+app.post('/api/welcome-image-builder/upload', async (req, res) => {
+  const guildId = String(req.query.guildId || '');
+  if (!await authorizeWelcomeImageGuild(req, res, guildId)) return;
+  try {
+    const dataUrl = String(req.body?.dataUrl || '');
+    const match = dataUrl.match(new RegExp('^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$'));
+    if (!match) return res.status(400).json({ success: false, error: 'Upload a valid PNG, JPG or WEBP image.' });
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 500 * 1024) return res.status(413).json({ success: false, error: 'Image uploads are limited to 500 KB.' });
+    const mime = detectWelcomeImageMime(buffer);
+    if (mime !== match[1]) return res.status(400).json({ success: false, error: 'Image content does not match its file type.' });
+    await require('./services/welcome-image-renderer.cjs').validateImageBuffer(buffer);
+    const fileId = crypto.randomUUID();
+    const target = welcomeImageUploadPath(guildId, fileId);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, buffer, { flag: 'wx', mode: 0o600 });
+    return res.json({ success: true, fileId });
+  } catch (error) {
+    console.error('[WELCOME IMAGE] Upload failed:', error.message);
+    return res.status(500).json({ success: false, error: 'Could not save the image. Please try again.' });
+  }
+});
+app.get('/api/welcome-image-builder/uploads/:guildId/:fileId', async (req, res) => {
+  const guildId = String(req.params.guildId || '');
+  if (!await authorizeWelcomeImageGuild(req, res, guildId)) return;
+  const target = welcomeImageUploadPath(guildId, req.params.fileId);
+  if (!target) return res.status(400).end();
+  try {
+    const buffer = fs.readFileSync(target);
+    const mime = detectWelcomeImageMime(buffer);
+    if (!mime || buffer.length > 500 * 1024) return res.status(404).end();
+    res.set('Content-Type', mime);
+    res.set('Cache-Control', 'private, max-age=300');
+    return res.send(buffer);
+  } catch (_) {
+    return res.status(404).end();
+  }
+});
+
 adminConfigs.forEach(configName => {
   // GET endpoint to load config
   app.get(`/api/config/${configName}`, async (req, res) => {
@@ -8075,6 +8136,12 @@ adminConfigs.forEach(configName => {
     // saved Pro-only fields when a subscription expires or a lower-tier admin saves basics.
     if (configName === 'server-messages' && planForSave.tier !== 'pro') {
       // Banner image URLs are Pro-only; retain saved banners if the server downgrades.
+      for (const key of ['welcomeImageTemplate','goodbyeImageTemplate']) {
+        if (Object.prototype.hasOwnProperty.call(incoming, key)) {
+          if (Object.prototype.hasOwnProperty.call(existingPanelConfig, key)) incoming[key] = existingPanelConfig[key];
+          else delete incoming[key];
+        }
+      }
       for (const key of ['welcomeBanner','goodbyeBanner']) {
         if (Object.prototype.hasOwnProperty.call(incoming, key)) {
           if (Object.prototype.hasOwnProperty.call(existingPanelConfig, key)) incoming[key] = existingPanelConfig[key];
