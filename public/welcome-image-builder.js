@@ -45,7 +45,7 @@ function mount(options){
  <p class="mention-help">Available placeholders: {username}, {displayname}, {server}, {membercount}, {userId}. Images must use public HTTPS URLs. Templates are saved separately from your existing welcome messages and embeds.</p>
  `;
  const panel=root.querySelector('.panel-actions'); if(panel)root.insertBefore(wrap,panel);else root.appendChild(wrap);
- const canvas=wrap.querySelector('canvas'),ctx=canvas.getContext('2d'),layersEl=wrap.querySelector('.sib-layers'),fieldsEl=wrap.querySelector('.sib-fields'),status=wrap.querySelector('.sib-status');
+ const canvas=wrap.querySelector('canvas'),ctx=canvas.getContext('2d'),layersEl=wrap.querySelector('.sib-layers'),fieldsEl=wrap.querySelector('.sib-grid > .sib-panel:last-child .sib-fields'),status=wrap.querySelector('.sib-status');
  const current=()=>templates[kind], layer=()=>current().layers[selected];
  const say=t=>status.textContent=t;
  function draw(){
