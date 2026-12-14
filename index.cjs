@@ -8010,7 +8010,7 @@ const WELCOME_IMAGE_UPLOAD_ROOT = path.join(
   'welcome-image-uploads'
 );
 function welcomeImageUploadPath(guildId, fileId) {
-  if (!/^\\d{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
+  if (!/^[0-9]{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
   return path.join(WELCOME_IMAGE_UPLOAD_ROOT, String(guildId), String(fileId) + '.img');
 }
 function detectWelcomeImageMime(buffer) {
