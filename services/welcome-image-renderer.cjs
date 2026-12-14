@@ -17,8 +17,8 @@ const DEFAULT_TEMPLATE = Object.freeze({
   height: 540,
   background: '#171923',
   layers: [
-    { id: 'accent-a', type: 'rect', x: 42, y: 42, width: 430, height: 430, radius: 48, fill: '#168acb', opacity: 0.9 },
-    { id: 'accent-b', type: 'rect', x: 488, y: 82, width: 430, height: 430, radius: 48, fill: '#10b9bd', opacity: 0.9 },
+    { id: 'accent-a', type: 'rect', x: 257, y: 257, width: 430, height: 430, radius: 48, fill: '#168acb', opacity: 0.9 },
+    { id: 'accent-b', type: 'rect', x: 703, y: 297, width: 430, height: 430, radius: 48, fill: '#10b9bd', opacity: 0.9 },
     { id: 'card', type: 'rect', x: 112, y: 70, width: 736, height: 400, radius: 42, fill: '#22252c', opacity: 1 },
     { id: 'avatar', type: 'avatar', x: 410, y: 132, width: 140, height: 140, radius: 70, opacity: 1 },
     { id: 'heading', type: 'text', x: 480, y: 340, width: 700, height: 64, text: 'Welcome, {username}!', fontSize: 42, fontFamily: 'Arial', fontWeight: '700', color: '#ffffff', align: 'center', opacity: 1 },
@@ -146,11 +146,15 @@ function loadGuildUpload(guildId, fileId) {
   try { const stat = fs.statSync(filePath); if (!stat.isFile() || stat.size > MAX_REMOTE_BYTES) return null; return fs.readFileSync(filePath); }
   catch (_) { return null; }
 }
-async function validateImageBuffer(buffer) {
-  const image = await loadImage(buffer);
+function assertImageDimensions(image) {
   if (!image.width || !image.height || image.width > 4096 || image.height > 4096 || image.width * image.height > 16000000) {
     throw new Error('Image dimensions must be 4096 × 4096 pixels or smaller (16 megapixels maximum).');
   }
+  return image;
+}
+
+async function validateImageBuffer(buffer) {
+  assertImageDimensions(await loadImage(buffer));
   return true;
 }
 
@@ -164,7 +168,7 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
   let avatar = null;
   if (avatarUrl && template.layers.some(layer => layer.type === 'avatar')) {
     const avatarBuffer = await fetchSafeImage(avatarUrl);
-    avatar = await loadImage(avatarBuffer);
+    avatar = assertImageDimensions(await loadImage(avatarBuffer));
   }
   for (const layer of template.layers) {
     ctx.save();
@@ -185,7 +189,7 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
     } else if (layer.type === 'image' && (layer.imageFileId || layer.imageUrl)) {
       const imageBuffer = layer.imageFileId ? loadGuildUpload(guild.id, layer.imageFileId) : await fetchSafeImage(layer.imageUrl);
       if (!imageBuffer) throw new Error('Uploaded image is missing or unavailable.');
-      const image = await loadImage(imageBuffer);
+      const image = assertImageDimensions(await loadImage(imageBuffer));
       ctx.drawImage(image, x, y, layer.width, layer.height);
     } else if (layer.type === 'text') {
       const text = replaceTokens(layer.text, member, guild, mode);
