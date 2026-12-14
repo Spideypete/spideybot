@@ -53,7 +53,7 @@ function mount(options){
   t.layers.forEach((l,i)=>{ctx.save();ctx.globalAlpha=Number(l.opacity??1);const x=l.x-l.width/2,y=l.y-l.height/2;
    if(l.type==='rect'){ctx.fillStyle=l.fill||'#ffffff';const r=Math.min(Number(l.radius)||0,l.width/2,l.height/2);ctx.beginPath();ctx.roundRect(x,y,l.width,l.height,r);ctx.fill();}
    if(l.type==='avatar'){ctx.beginPath();ctx.arc(l.x,l.y,Math.min(l.width,l.height)/2,0,Math.PI*2);ctx.fillStyle='#5865f2';ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('●',l.x,l.y);}
-   if(l.type==='image'&&l.imageUrl){const im=new Image();im.onload=()=>{ctx.save();ctx.globalAlpha=Number(l.opacity??1);ctx.drawImage(im,x,y,l.width,l.height);ctx.restore();};im.src=l.imageUrl;}
+   if(l.type==='image'&&(l.imageUrl||l.imageFileId)){const im=new Image();im.onload=()=>{ctx.save();ctx.globalAlpha=Number(l.opacity??1);ctx.drawImage(im,x,y,l.width,l.height);ctx.restore();};im.src=l.imageFileId?('/api/welcome-image-builder/uploads/'+encodeURIComponent(options.guildId)+'/'+encodeURIComponent(l.imageFileId)):l.imageUrl;}
    if(l.type==='text'){ctx.fillStyle=l.color||'#fff';ctx.font=(l.fontWeight||'700')+' '+(l.fontSize||28)+'px '+(l.fontFamily||'Arial');ctx.textAlign=l.align||'center';ctx.textBaseline='middle';const text=String(l.text||'').replace('{username}','YourName').replace('{displayname}','Display Name').replace('{server}','Your Server').replace('{membercount}','125').replace('{userId}','123456789');ctx.fillText(text,l.x,l.y,Number(l.width)||700);}
    if(i===selected){ctx.globalAlpha=1;ctx.strokeStyle='#4bb9ed';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(x,y,l.width,l.height);ctx.setLineDash([]);ctx.fillStyle='#4bb9ed';ctx.fillRect(x-5,y-5,10,10);ctx.fillRect(x+l.width-5,y+l.height-5,10,10);}
    ctx.restore();
@@ -70,9 +70,20 @@ function mount(options){
   if(l.type==='text')html+=field('Text / placeholders','text',l.text)+field('Font size','fontSize',l.fontSize,'number','min="8" max="160"')+field('Text colour','color',l.color||'#ffffff','color')+'<label>Alignment<select data-field="align"><option '+(l.align==='left'?'selected':'')+' value="left">Left</option><option '+(l.align==='center'?'selected':'')+' value="center">Centre</option><option '+(l.align==='right'?'selected':'')+' value="right">Right</option></select></label>';
   if(l.type==='rect')html+=field('Fill colour','fill',l.fill||'#ffffff','color')+field('Corner radius','radius',l.radius||0,'number','min="0" max="500"');
   if(l.type==='avatar')html+=field('Corner radius','radius',l.radius||0,'number','min="0" max="500"');
-  if(l.type==='image')html+=field('Public HTTPS image URL','imageUrl',l.imageUrl||'','url');
+  if(l.type==='image')html+=field('Public HTTPS image URL','imageUrl',l.imageUrl||'','url')+'<label>Upload image (PNG, JPG or WEBP · max 500 KB)<input data-upload-image type="file" accept="image/png,image/jpeg,image/webp"></label>'+(l.imageFileId?'<p class="mention-help">Uploaded image saved.</p>':'');
   fieldsEl.innerHTML=html;
-  fieldsEl.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.field;let v=input.type==='number'?Number(input.value):input.value;if(input.type==='number'&&!Number.isFinite(v))return;l[key]=v;draw();}));
+  fieldsEl.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.field;let v=input.type==='number'?Number(input.value):input.value;if(input.type==='number'&&!Number.isFinite(v))return;if(key==='imageUrl'&&v&&!/^https:\\/\\//i.test(v)){say('Image URLs must use HTTPS.');return;}l[key]=v;if(key==='imageUrl')l.imageFileId='';draw();}));
+  fieldsEl.querySelector('[data-upload-image]')?.addEventListener('change',async event=>{
+   const file=event.target.files?.[0];if(!file)return;
+   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>500*1024){say('Choose a PNG, JPG or WEBP image up to 500 KB.');event.target.value='';return;}
+   say('Uploading image…');
+   try{
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Could not read image file.'));reader.readAsDataURL(file);});
+    const response=await fetch('/api/welcome-image-builder/upload?guildId='+encodeURIComponent(options.guildId),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl})});
+    const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.error||'Image upload failed.');
+    l.imageFileId=data.fileId;l.imageUrl='';say('Image uploaded and saved to this server.');draw();renderFields();
+   }catch(error){say(error.message||'Image upload failed.');}
+  });
  }
  wrap.querySelectorAll('[data-kind]').forEach(btn=>btn.addEventListener('click',()=>{kind=btn.dataset.kind;selected=0;wrap.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===btn));draw();renderFields();}));
  wrap.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(current().layers.length>=MAX_LAYERS){say('Maximum of 30 layers per card.');return;}const n=current().layers.length;const item={id:type+'-'+(n+1),type,x:480,y:270,width:type==='avatar'?120:300,height:type==='avatar'?120:70,opacity:1,radius:type==='avatar'?60:12,fill:'#168acb',color:'#ffffff',text:'Your text here',fontSize:30,fontWeight:'700',align:'center',imageUrl:''};current().layers.push(item);selected=n;draw();renderFields();}));
