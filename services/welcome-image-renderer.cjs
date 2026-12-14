@@ -140,7 +140,7 @@ function roundedRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 function loadGuildUpload(guildId, fileId) {
-  if (!/^\\d{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
+  if (!/^[0-9]{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
   const configPath = process.env.SPIDEYBOT_CONFIG_PATH || path.join(process.cwd(), 'config.json');
   const filePath = path.join(path.dirname(configPath), 'welcome-image-uploads', String(guildId), String(fileId) + '.img');
   try { const stat = fs.statSync(filePath); if (!stat.isFile() || stat.size > MAX_REMOTE_BYTES) return null; return fs.readFileSync(filePath); }
