@@ -33,5 +33,5 @@ test('renderer creates a real PNG for a template without remote assets', async (
 
 test('remote image loader rejects non-HTTPS and private hosts before fetching', async () => {
   await assert.rejects(fetchSafeImage('http://example.com/image.png'), /HTTPS/);
-  await assert.rejects(fetchSafeImage('https://127.0.0.1/image.png'), /private or local/);
+  await assert.rejects(fetchSafeImage('https://127.0.0.1/image.png'), /private or local/i);
 });
