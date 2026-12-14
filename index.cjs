@@ -8177,7 +8177,9 @@ adminConfigs.forEach(configName => {
         goodbyeChannel: body.goodbyeChannel !== undefined ? body.goodbyeChannel : currentMessages.goodbyeChannel,
         goodbyeMessage: body.goodbyeMessage !== undefined ? body.goodbyeMessage : currentMessages.goodbyeMessage,
         goodbyeEmbed: body.goodbyeEmbed !== undefined ? body.goodbyeEmbed : currentMessages.goodbyeEmbed,
-        goodbyeType: body.goodbyeType !== undefined ? body.goodbyeType : currentMessages.goodbyeType
+        goodbyeType: body.goodbyeType !== undefined ? body.goodbyeType : currentMessages.goodbyeType,
+        welcomeImageTemplate: body.welcomeImageTemplate !== undefined ? body.welcomeImageTemplate : currentMessages.welcomeImageTemplate,
+        goodbyeImageTemplate: body.goodbyeImageTemplate !== undefined ? body.goodbyeImageTemplate : currentMessages.goodbyeImageTemplate
       });
       // Keep both persisted shapes canonical so an old alias cannot override a new toggle.
       if (body.welcomeEnabled !== undefined || body.enableWelcome !== undefined) {
