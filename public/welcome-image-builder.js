@@ -72,7 +72,7 @@ function mount(options){
   if(l.type==='avatar')html+=field('Corner radius','radius',l.radius||0,'number','min="0" max="500"');
   if(l.type==='image')html+=field('Public HTTPS image URL','imageUrl',l.imageUrl||'','url')+'<label>Upload image (PNG, JPG or WEBP · max 500 KB)<input data-upload-image type="file" accept="image/png,image/jpeg,image/webp"></label>'+(l.imageFileId?'<p class="mention-help">Uploaded image saved.</p>':'');
   fieldsEl.innerHTML=html;
-  fieldsEl.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.field;let v=input.type==='number'?Number(input.value):input.value;if(input.type==='number'&&!Number.isFinite(v))return;if(key==='imageUrl'&&v&&!/^https:\\/\\//i.test(v)){say('Image URLs must use HTTPS.');return;}l[key]=v;if(key==='imageUrl')l.imageFileId='';draw();}));
+  fieldsEl.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.field;let v=input.type==='number'?Number(input.value):input.value;if(input.type==='number'&&!Number.isFinite(v))return;if(key==='imageUrl'&&v&&!String(v).toLowerCase().startsWith('https://')){say('Image URLs must use HTTPS.');return;}l[key]=v;if(key==='imageUrl')l.imageFileId='';draw();}));
   fieldsEl.querySelector('[data-upload-image]')?.addEventListener('change',async event=>{
    const file=event.target.files?.[0];if(!file)return;
    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>500*1024){say('Choose a PNG, JPG or WEBP image up to 500 KB.');event.target.value='';return;}
