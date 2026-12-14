@@ -8,8 +8,8 @@
 :root{color-scheme:dark;--bg:#09090f;--panel:#12121c;--panel2:#171725;--border:#29283b;--muted:#9694ad;--text:#f7f5ff;--purple:#a879ff;--purple2:#7044e8;--green:#50e0a0;--amber:#ffc66d;--red:#ff788b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% -15%,rgba(122,74,232,.22),transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1500px;margin:auto;padding:28px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:13px}.owner-brand-logo{display:block;width:auto;max-width:min(220px,35vw);height:44px;object-fit:contain}.logo{width:44px;height:44px;display:grid;place-items:center;border:1px solid #6848a5;background:linear-gradient(145deg,#32234f,#171524);border-radius:14px;color:#d6c0ff;font-size:22px;box-shadow:0 0 25px #7945d522}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--purple);font-weight:800;text-transform:uppercase}.top h1{margin:2px 0 0;font-size:25px;letter-spacing:-.7px}.top p{margin:3px 0 0;color:var(--muted)}.top-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.btn{border:1px solid var(--border);border-radius:10px;background:#1a1928;color:var(--text);padding:10px 14px;font-weight:700}.btn:hover{border-color:#8061cb}.btn.primary{background:linear-gradient(135deg,#8c5be8,#6639ce);border-color:#986eff;box-shadow:0 6px 22px #7044e833}.btn:disabled{opacity:.55;cursor:wait}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}.stat{position:relative;overflow:hidden;background:linear-gradient(145deg,#171724,#11111a);border:1px solid var(--border);border-radius:16px;padding:20px}.stat:after{content:"";position:absolute;right:-30px;top:-35px;width:100px;height:100px;border-radius:50%;background:var(--glow);filter:blur(38px);opacity:.25}.stat .label{color:var(--muted);font-weight:650}.stat .value{font-size:34px;line-height:1.25;font-weight:850;margin:8px 0 2px;letter-spacing:-1px}.stat .sub{font-size:12px;color:var(--muted)}.stat.total{--glow:#56d6e8}.stat.free{--glow:#9b9bb0}.stat.premium{--glow:#ffc66d}.stat.pro{--glow:#aa72ff}.stat.total .value{color:#71e4f0}.stat.free .value{color:#c2c1d0}.stat.premium .value{color:var(--amber)}.stat.pro .value{color:#c4a1ff}
-.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(330px,.8fr);gap:18px;align-items:start}.panel{background:rgba(18,18,28,.94);border:1px solid var(--border);border-radius:16px;overflow:hidden}.panel-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}.panel-head h2{font-size:16px;margin:0}.panel-head p{color:var(--muted);font-size:12px;margin:3px 0 0}.panel-body{padding:18px 20px}.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{color:#c8c4dc;font-size:12px;font-weight:700}.field input,.field select,.field textarea,.search{width:100%;background:#0c0c14;color:var(--text);border:1px solid #333148;border-radius:9px;padding:10px 11px;outline:none}.field input:focus,.field select:focus,.search:focus{border-color:var(--purple);box-shadow:0 0 0 3px #a879ff19}.search-wrap{flex:1;min-width:200px}.search{height:41px}.filters{display:flex;gap:7px;flex-wrap:wrap}.filter{padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:#b9b5ce;background:#13131e;font-weight:700;font-size:12px}.filter.active{background:#302247;border-color:#7957b4;color:#e5d5ff}.server-list{display:flex;flex-direction:column;gap:8px}.server{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #29283a;border-radius:12px;background:#101019}.server:hover{border-color:#50406d}.server-main{display:flex;align-items:center;gap:11px;min-width:0}.server-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:#252137;color:#d3baff;font-size:16px;font-weight:800;overflow:hidden}.server-icon img{width:100%;height:100%;object-fit:cover}.server-name{font-weight:800;overflow-wrap:anywhere}.server-meta{font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.server-right{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}.tier{font-size:10px;letter-spacing:.5px;font-weight:850;text-transform:uppercase;padding:5px 8px;border-radius:7px;border:1px solid}.tier.free{color:#b7b6c7;background:#242430;border-color:#454456}.tier.premium{color:#ffd58e;background:#382b1a;border-color:#7c5b2d}.tier.pro{color:#d5baff;background:#302047;border-color:#714ca5}.manage{padding:7px 10px;border:1px solid #514269;background:#1e192b;color:#e6d7ff;border-radius:8px;font-size:12px;font-weight:800}.empty{padding:28px;text-align:center;color:var(--muted)}.pagination-note{margin-top:12px;color:var(--muted);font-size:11px}.editor{position:sticky;top:16px}.editor .panel-body{display:flex;flex-direction:column;gap:15px}.selected{padding:11px;border:1px solid #413454;background:#201a2d;border-radius:10px}.selected strong{display:block;overflow-wrap:anywhere}.selected small{color:var(--muted)}.tier-choice{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tier-choice label{cursor:pointer}.tier-choice input{position:absolute;opacity:0;pointer-events:none}.tier-choice span{display:block;text-align:center;padding:11px 5px;border:1px solid #37344b;border-radius:9px;background:#0d0d15;font-weight:800}.tier-choice input:checked+span{border-color:#a879ff;background:#33234b;color:#e5d2ff;box-shadow:0 0 0 2px #a879ff20}.duration-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checkline{display:flex;align-items:center;gap:8px;color:#c8c4dc;font-size:12px}.checkline input{accent-color:var(--purple)}.help{color:var(--muted);font-size:11px;margin-top:-8px}.detail-box{border-top:1px solid var(--border);padding-top:13px;margin-top:2px}.detail-box h3{font-size:12px;color:#d7c6ff;margin:0 0 9px}.detail-line{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12px}.detail-line span:first-child{color:var(--muted)}.detail-line span:last-child{text-align:right;overflow-wrap:anywhere}.activity{display:flex;flex-direction:column;gap:9px}.activity-row{border:1px solid #29283a;border-radius:10px;padding:10px 11px}.activity-row strong{display:block;font-size:12px}.activity-row small{color:var(--muted);font-size:11px}.status{font-size:12px;color:var(--muted);min-height:18px}.status.error{color:var(--red)}.status.success{color:var(--green)}.footer{padding:18px 0 0;color:#6f6d84;text-align:center;font-size:11px}
-@media(max-width:1050px){.layout{grid-template-columns:1fr}.editor{position:static}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.shell{padding:15px}.top{align-items:flex-start}.top h1{font-size:21px}.top-actions{justify-content:flex-end}.stats{gap:8px}.stat{padding:14px}.stat .value{font-size:27px}.panel-head,.panel-body{padding:15px}.server{grid-template-columns:1fr}.server-right{justify-content:flex-start;padding-left:53px}.duration-row{grid-template-columns:1fr}.logo{width:38px;height:38px}}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(330px,.8fr);gap:18px;align-items:start}.panel{background:rgba(18,18,28,.94);border:1px solid var(--border);border-radius:16px;overflow:hidden}.panel-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}.panel-head h2{font-size:16px;margin:0}.panel-head p{color:var(--muted);font-size:12px;margin:3px 0 0}.panel-body{padding:18px 20px}.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{color:#c8c4dc;font-size:12px;font-weight:700}.field input,.field select,.field textarea,.search{width:100%;background:#0c0c14;color:var(--text);border:1px solid #333148;border-radius:9px;padding:10px 11px;outline:none}.field input:focus,.field select:focus,.search:focus{border-color:var(--purple);box-shadow:0 0 0 3px #a879ff19}.search-wrap{flex:1;min-width:200px}.search{height:41px}.filters{display:flex;gap:7px;flex-wrap:wrap}.filter{padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:#b9b5ce;background:#13131e;font-weight:700;font-size:12px}.filter.active{background:#302247;border-color:#7957b4;color:#e5d5ff}.server-list{display:flex;flex-direction:column;gap:8px}.server{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #29283a;border-radius:12px;background:#101019}.server:hover{border-color:#50406d}.server-main{display:flex;align-items:center;gap:11px;min-width:0}.server-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:#252137;color:#d3baff;font-size:16px;font-weight:800;overflow:hidden}.server-icon img{width:100%;height:100%;object-fit:cover}.server-name{font-weight:800;overflow-wrap:anywhere}.server-meta{font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.server-right{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}.tier{font-size:10px;letter-spacing:.5px;font-weight:850;text-transform:uppercase;padding:5px 8px;border-radius:7px;border:1px solid}.tier.free{color:#b7b6c7;background:#242430;border-color:#454456}.tier.premium{color:#ffd58e;background:#382b1a;border-color:#7c5b2d}.tier.pro{color:#d5baff;background:#302047;border-color:#714ca5}.manage{padding:7px 10px;border:1px solid #514269;background:#1e192b;color:#e6d7ff;border-radius:8px;font-size:12px;font-weight:800}.empty{padding:28px;text-align:center;color:var(--muted)}.pagination-note{margin-top:12px;color:var(--muted);font-size:11px}.editor{position:sticky;top:16px}.editor .panel-body{display:flex;flex-direction:column;gap:15px}.selected{padding:11px;border:1px solid #413454;background:#201a2d;border-radius:10px}.selected strong{display:block;overflow-wrap:anywhere}.selected small{color:var(--muted)}.tier-choice{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tier-choice label{cursor:pointer}.tier-choice input{position:absolute;opacity:0;pointer-events:none}.tier-choice span{display:block;text-align:center;padding:11px 5px;border:1px solid #37344b;border-radius:9px;background:#0d0d15;font-weight:800}.tier-choice input:checked+span{border-color:#a879ff;background:#33234b;color:#e5d2ff;box-shadow:0 0 0 2px #a879ff20}.duration-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checkline{display:flex;align-items:center;gap:8px;color:#c8c4dc;font-size:12px}.checkline input{accent-color:var(--purple)}.help{color:var(--muted);font-size:11px;margin-top:-8px}.detail-box{border-top:1px solid var(--border);padding-top:13px;margin-top:2px}.detail-box h3{font-size:12px;color:#d7c6ff;margin:0 0 9px}.detail-line{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12px}.detail-line span:first-child{color:var(--muted)}.detail-line span:last-child{text-align:right;overflow-wrap:anywhere}.activity{display:flex;flex-direction:column;gap:9px}.activity-row{border:1px solid #29283a;border-radius:10px;padding:10px 11px}.activity-row strong{display:block;font-size:12px}.activity-row small{color:var(--muted);font-size:11px}.status{font-size:12px;color:var(--muted);min-height:18px}.status.error{color:var(--red)}.status.success{color:var(--green)}.owner-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}.owner-tab{border:1px solid var(--border);border-radius:10px;padding:10px 15px;background:#141420;color:#b9b5ce;font-weight:800}.owner-tab.active{background:#302247;border-color:#7957b4;color:#f0e4ff}.support-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.support-stat{padding:15px;border:1px solid var(--border);border-radius:12px;background:linear-gradient(145deg,#171724,#11111a)}.support-stat span{display:block;color:var(--muted);font-size:11px;font-weight:700}.support-stat strong{display:block;font-size:25px;margin-top:5px}.support-layout{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.4fr);gap:16px;align-items:start}.support-list{display:flex;flex-direction:column;gap:8px;max-height:720px;overflow:auto}.support-ticket{width:100%;text-align:left;border:1px solid #29283a;border-radius:11px;padding:12px;background:#101019;color:var(--text);cursor:pointer}.support-ticket:hover,.support-ticket.active{border-color:#8861c7;background:#1c1729}.support-ticket strong{display:block;font-size:13px;overflow-wrap:anywhere}.support-ticket small{display:block;color:var(--muted);font-size:11px;margin-top:5px;line-height:1.5}.support-status{display:inline-flex;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:850;background:#2b2638;color:#d4c1f5}.support-status.open{color:#8ee5b7;background:#153226}.support-status.in_progress{color:#ffd58e;background:#382b1a}.support-status.closed{color:#b7b6c7;background:#242430}.support-detail{min-height:240px}.support-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.support-thread{display:flex;flex-direction:column;gap:10px;margin:18px 0}.support-message{border:1px solid #29283a;border-radius:11px;padding:12px;background:#101019}.support-message.spidey{border-color:#356b70;background:#122126}.support-message-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;font-weight:850;margin-bottom:7px}.support-message-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.support-screenshot{max-width:100%;max-height:500px;border:1px solid var(--border);border-radius:10px;margin-top:10px}.support-reply{display:flex;flex-direction:column;gap:10px;margin-top:16px}.support-reply textarea{width:100%;min-height:120px;resize:vertical;background:#0c0c14;color:var(--text);border:1px solid #333148;border-radius:9px;padding:11px}.support-detail-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.support-detail-tools select{background:#0c0c14;color:var(--text);border:1px solid #333148;border-radius:8px;padding:8px}.footer{padding:18px 0 0;color:#6f6d84;text-align:center;font-size:11px}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.editor{position:static}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.support-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.support-layout{grid-template-columns:1fr}.shell{padding:15px}.top{align-items:flex-start}.top h1{font-size:21px}.top-actions{justify-content:flex-end}.stats{gap:8px}.stat{padding:14px}.stat .value{font-size:27px}.panel-head,.panel-body{padding:15px}.server{grid-template-columns:1fr}.server-right{justify-content:flex-start;padding-left:53px}.duration-row{grid-template-columns:1fr}.logo{width:38px;height:38px}}
 </style>
 </head>
 <body>
@@ -19,6 +19,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  <div class="top-actions"><button class="btn" id="refreshBtn">↻ Refresh data</button><a class="btn" href="/dashboard.html?guildId=388050334083317772" style="text-decoration:none">Admin dashboard ↗</a></div>
 </header>
 <div id="pageStatus" class="status" role="status">Checking owner access…</div>
+<nav class="owner-tabs" aria-label="Owner console sections">
+ <button type="button" class="owner-tab active" data-owner-tab="subscriptions">Subscriptions</button>
+ <button type="button" class="owner-tab" data-owner-tab="support">Support Tickets <span id="supportOpenBadge"></span></button>
+</nav>
+<div id="subscriptionsView">
 <section class="stats" aria-label="Server subscription totals">
  <article class="stat total"><div class="label">Servers in bot</div><div class="value" id="totalServers">—</div><div class="sub">Discord servers SPIDEY BOT is in</div></article>
  <article class="stat free"><div class="label">Free</div><div class="value" id="freeServers">—</div><div class="sub">No active paid tier</div></article>
@@ -62,6 +67,33 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
   </section>
  </aside>
 </div>
+</div>
+<section id="supportTicketsView" hidden>
+ <div class="support-stats">
+  <article class="support-stat"><span>Total tickets</span><strong id="supportTotal">—</strong></article>
+  <article class="support-stat"><span>Open</span><strong id="supportOpen">—</strong></article>
+  <article class="support-stat"><span>In progress</span><strong id="supportInProgress">—</strong></article>
+  <article class="support-stat"><span>Closed</span><strong id="supportClosed">—</strong></article>
+ </div>
+ <div class="layout support-layout">
+  <section class="panel">
+   <div class="panel-head"><div><h2>All support tickets</h2><p>Tickets submitted by server owners and administrators.</p></div></div>
+   <div class="panel-body">
+    <div class="filters" style="margin-bottom:14px">
+     <button type="button" class="filter active" data-ticket-filter="all">All</button>
+     <button type="button" class="filter" data-ticket-filter="open">Open</button>
+     <button type="button" class="filter" data-ticket-filter="in_progress">In progress</button>
+     <button type="button" class="filter" data-ticket-filter="closed">Closed</button>
+    </div>
+    <div id="supportTicketList" class="support-list"><div class="empty">Loading tickets…</div></div>
+   </div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><div><h2>Ticket conversation</h2><p>Reply directly as Spidey. Your reply appears in the user's dashboard.</p></div></div>
+   <div class="panel-body support-detail" id="supportTicketDetail"><div class="empty">Select a ticket to view its details and reply.</div></div>
+  </section>
+ </div>
+</section>
 <div class="footer">Private owner controls · Access is verified server-side through your Discord account.</div>
 </div>
 <script>
@@ -69,6 +101,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  'use strict';
  const $ = id => document.getElementById(id);
  let servers = [], purchases = [], activeFilter = 'all', selectedId = '';
+ let supportTickets = [], selectedSupportTicketId = '', supportFilter = 'all', activeOwnerTab = 'subscriptions';
  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const date = value => { if(!value) return 'No expiry'; const d = new Date(value); return Number.isNaN(d.getTime()) ? 'Unknown' : d.toLocaleString(); };
  const planName = tier => ({free:'Free',premium:'Premium',pro:'Pro'}[tier] || 'Free');
@@ -129,6 +162,71 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    if(!items.length){$('recentPurchases').innerHTML='<div class="empty">No paid upgrade history recorded yet.</div>';return;}
    $('recentPurchases').innerHTML=items.map(p=>'<div class="activity-row"><strong>'+escapeHtml(p.guildName||servers.find(s=>s.id===p.guildId)?.name||'Discord server')+' · '+escapeHtml(planName(p.tier))+'</strong><small>Buyer: '+escapeHtml(p.buyerName||p.buyerId||'Not recorded')+(p.buyerId?' ('+escapeHtml(p.buyerId)+')':'')+'<br>'+escapeHtml(p.durationMonths||'?')+' months · '+escapeHtml(p.amount?(p.currency||'USD')+' '+p.amount:'Amount unavailable')+'<br>'+escapeHtml(date(p.purchasedAt))+'</small></div>').join('');
  }
+ function renderSupportTicketList(){
+   const list=$('supportTicketList');
+   if(!supportTickets.length){list.innerHTML='<div class="empty">No support tickets in this filter.</div>';return;}
+   list.innerHTML=supportTickets.map(ticket=>{
+     const latest=ticket.latestMessage||ticket.messages?.[ticket.messages.length-1]||null;
+     const preview=latest?.body||ticket.description||'No message';
+     return '<button type="button" class="support-ticket '+(ticket.id===selectedSupportTicketId?'active':'')+'" data-support-ticket="'+escapeHtml(ticket.id)+'"><strong>'+escapeHtml(ticket.title)+'</strong><small><span class="support-status '+escapeHtml(ticket.status)+'">'+escapeHtml(ticket.status==='in_progress'?'In progress':ticket.status)+'</span> · '+escapeHtml(ticket.guildName)+'<br>By '+escapeHtml(ticket.createdByName)+' · '+escapeHtml(date(ticket.createdAt))+'<br>'+escapeHtml(preview.slice(0,110))+'</small></button>';
+   }).join('');
+   list.querySelectorAll('[data-support-ticket]').forEach(btn=>btn.addEventListener('click',()=>openSupportTicket(btn.dataset.supportTicket)));
+ }
+ async function loadSupportTickets(){
+   try{
+     const data=await api('/api/owner/support/tickets?status='+encodeURIComponent(supportFilter));
+     supportTickets=Array.isArray(data.tickets)?data.tickets:[];
+     const counts=data.counts||{};
+     $('supportTotal').textContent=Number(counts.total||0).toLocaleString();
+     $('supportOpen').textContent=Number(counts.open||0).toLocaleString();
+     $('supportInProgress').textContent=Number(counts.inProgress||0).toLocaleString();
+     $('supportClosed').textContent=Number(counts.closed||0).toLocaleString();
+     $('supportOpenBadge').textContent=Number(counts.open||0)>0?' · '+Number(counts.open).toLocaleString():'';
+     renderSupportTicketList();
+     if(selectedSupportTicketId&&supportTickets.some(ticket=>ticket.id===selectedSupportTicketId)) await openSupportTicket(selectedSupportTicketId,false);
+     else if(!selectedSupportTicketId&&supportTickets.length) await openSupportTicket(supportTickets[0].id,false);
+     else if(!supportTickets.length){selectedSupportTicketId='';$('supportTicketDetail').innerHTML='<div class="empty">Select a ticket to view its details and reply.</div>';}
+   }catch(error){
+     setStatus('pageStatus','Could not load support tickets: '+(error.message||String(error)),'error');
+     $('supportTicketList').innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load tickets.')+'</div>';
+   }
+ }
+ async function openSupportTicket(ticketId, updateList=true){
+   selectedSupportTicketId=ticketId;
+   if(updateList) renderSupportTicketList();
+   $('supportTicketDetail').innerHTML='<div class="empty">Loading ticket…</div>';
+   try{
+     const data=await api('/api/owner/support/tickets/'+encodeURIComponent(ticketId));
+     const ticket=data.ticket;
+     const messages=Array.isArray(ticket.messages)?ticket.messages:[];
+     $('supportTicketDetail').innerHTML=
+       '<div class="support-detail-head"><div><h3 style="margin:0 0 5px">'+escapeHtml(ticket.title)+'</h3><div class="server-meta">Ticket #'+escapeHtml(ticket.id.slice(0,8))+' · '+escapeHtml(date(ticket.createdAt))+'</div></div><span class="support-status '+escapeHtml(ticket.status)+'">'+escapeHtml(ticket.status==='in_progress'?'In progress':ticket.status)+'</span></div>'+
+       '<div class="detail-box"><div class="detail-line"><span>Discord server</span><span>'+escapeHtml(ticket.guildName)+'</span></div><div class="detail-line"><span>Server ID</span><span>'+escapeHtml(ticket.guildId)+'</span></div><div class="detail-line"><span>Submitted by</span><span>'+escapeHtml(ticket.createdByName)+'</span></div><div class="detail-line"><span>Discord user ID</span><span>'+escapeHtml(ticket.createdBy)+'</span></div><div class="detail-line"><span>Last updated</span><span>'+escapeHtml(date(ticket.updatedAt))+'</span></div></div>'+
+       '<div class="support-thread">'+messages.map(message=>'<article class="support-message '+(message.authorType==='spidey'?'spidey':'')+'"><div class="support-message-head"><span>'+escapeHtml(message.authorType==='spidey'?'SPIDEY':message.authorName)+'</span><span>'+escapeHtml(date(message.createdAt))+'</span></div><div class="support-message-body">'+escapeHtml(message.body)+'</div></article>').join('')+'</div>'+
+       (ticket.hasScreenshot?'<div><div class="server-meta">Screenshot attached</div><img class="support-screenshot" src="/api/support/tickets/'+encodeURIComponent(ticket.id)+'/screenshot" alt="Ticket screenshot"></div>':'')+
+       '<div class="support-detail-tools" style="margin-top:16px"><label for="supportStatusSelect" class="server-meta">Ticket status</label><select id="supportStatusSelect"><option value="open" '+(ticket.status==='open'?'selected':'')+'>Open</option><option value="in_progress" '+(ticket.status==='in_progress'?'selected':'')+'>In progress</option><option value="closed" '+(ticket.status==='closed'?'selected':'')+'>Closed</option></select><button type="button" class="manage" id="supportStatusSave">Update status</button></div>'+
+       '<form class="support-reply" id="supportReplyForm"><label for="supportReplyText" style="font-weight:800">Reply as Spidey</label><textarea id="supportReplyText" maxlength="5000" required placeholder="Write a reply to the server owner or administrator…"></textarea><button class="btn primary" id="supportReplySend" type="submit">Send reply as Spidey</button><div id="supportReplyStatus" class="status" role="status"></div></form>';
+     $('supportStatusSave').addEventListener('click',async()=>{
+       const button=$('supportStatusSave');button.disabled=true;
+       try{await api('/api/owner/support/tickets/'+encodeURIComponent(ticket.id)+'/status',{method:'PATCH',body:JSON.stringify({status:$('supportStatusSelect').value})});await loadSupportTickets();}
+       catch(error){setStatus('supportReplyStatus',error.message||'Could not update ticket status.','error');}
+       finally{button.disabled=false;}
+     });
+     $('supportReplyForm').addEventListener('submit',async event=>{
+       event.preventDefault();
+       const button=$('supportReplySend');button.disabled=true;button.textContent='Sending…';
+       try{await api('/api/owner/support/tickets/'+encodeURIComponent(ticket.id)+'/replies',{method:'POST',body:JSON.stringify({message:$('supportReplyText').value.trim()})});await loadSupportTickets();}
+       catch(error){setStatus('supportReplyStatus',error.message||'Could not send reply.','error');button.disabled=false;button.textContent='Send reply as Spidey';}
+     });
+   }catch(error){$('supportTicketDetail').innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load ticket.')+'</div>';}
+ }
+ function switchOwnerTab(tab){
+   activeOwnerTab=tab;
+   $('subscriptionsView').hidden=tab!=='subscriptions';
+   $('supportTicketsView').hidden=tab!=='support';
+   document.querySelectorAll('[data-owner-tab]').forEach(button=>button.classList.toggle('active',button.dataset.ownerTab===tab));
+   if(tab==='support') loadSupportTickets();
+ }
  async function loadData(){
    $('refreshBtn').disabled=true;
    setStatus('pageStatus','Loading live Discord server and subscription data…');
@@ -161,7 +259,9 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    }catch(err){setStatus('editorStatus',err.message,'error');}
    finally{btn.disabled=false;btn.textContent='Save plan changes';}
  }
- $('refreshBtn').addEventListener('click',loadData);
+ $('refreshBtn').addEventListener('click',()=>{loadData();if(activeOwnerTab==='support')loadSupportTickets();});
+ document.querySelectorAll('[data-owner-tab]').forEach(button=>button.addEventListener('click',()=>switchOwnerTab(button.dataset.ownerTab)));
+ document.querySelectorAll('[data-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{supportFilter=button.dataset.ticketFilter;document.querySelectorAll('[data-ticket-filter]').forEach(item=>item.classList.toggle('active',item===button));loadSupportTickets();}));
  $('serverSearch').addEventListener('input',renderServers);
  $('serverPicker').addEventListener('change',e=>selectServer(e.target.value));
  $('saveTierBtn').addEventListener('click',saveTier);
