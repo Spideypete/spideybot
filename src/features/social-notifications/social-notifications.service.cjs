@@ -168,6 +168,17 @@ function getNotifications(guildId) {
   return sn.notifications || [];
 }
 
+function setAssignedLiveRoles(guildId, platform, username, roleIds) {
+  const sn = getSocialNotifications(guildId);
+  const notification = (sn.notifications || []).find(n => n.platform === platform && n.username.toLowerCase() === username.toLowerCase());
+  if (!notification) return { success: false, error: 'Notification not found.' };
+  notification.assignedLiveRoleIds = [...new Set((Array.isArray(roleIds) ? roleIds : []).map(String))];
+  const guildConfig = getGuildConfig(guildId);
+  guildConfig.socialNotifications = sn;
+  saveGuildConfig(guildId, guildConfig);
+  return { success: true, notification };
+}
+
 function updateStreamStatus(guildId, platform, username, isLive, title) {
   const sn = getSocialNotifications(guildId);
   if (!sn.notifications) return { success: false, error: 'No notifications configured.' };
@@ -208,5 +219,6 @@ module.exports = {
   getEnabledNotifications,
   getNotifications,
   updateStreamStatus,
+  setAssignedLiveRoles,
   updateFeedStatus
 };
