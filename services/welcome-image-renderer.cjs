@@ -1,6 +1,8 @@
 'use strict';
 
 const axios = require('axios');
+const fs = require('node:fs');
+const path = require('node:path');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const https = require('node:https');
@@ -121,7 +123,8 @@ function normalizeTemplate(input) {
         fontFamily: ['Arial', 'Verdana', 'Georgia', 'Trebuchet MS'].includes(item.fontFamily) ? item.fontFamily : 'Arial',
         fontWeight: ['400', '500', '600', '700', '800', '900'].includes(String(item.fontWeight)) ? String(item.fontWeight) : '700',
         align: ['left', 'center', 'right'].includes(item.align) ? item.align : 'center',
-        imageUrl: type === 'image' ? String(item.imageUrl || '').slice(0, 2048) : ''
+        imageUrl: type === 'image' ? String(item.imageUrl || '').slice(0, 2048) : '',
+        imageFileId: type === 'image' && /^[a-f0-9-]{36}$/i.test(String(item.imageFileId || '')) ? String(item.imageFileId) : ''
       };
     })
   };
@@ -135,6 +138,13 @@ function roundedRect(ctx, x, y, width, height, radius) {
   ctx.arcTo(x, y + height, x, y, r);
   ctx.arcTo(x, y, x + width, y, r);
   ctx.closePath();
+}
+function loadGuildUpload(guildId, fileId) {
+  if (!/^\\d{5,25}$/.test(String(guildId || '')) || !/^[a-f0-9-]{36}$/i.test(String(fileId || ''))) return null;
+  const configPath = process.env.SPIDEYBOT_CONFIG_PATH || path.join(process.cwd(), 'config.json');
+  const filePath = path.join(path.dirname(configPath), 'welcome-image-uploads', String(guildId), String(fileId) + '.img');
+  try { const stat = fs.statSync(filePath); if (!stat.isFile() || stat.size > MAX_REMOTE_BYTES) return null; return fs.readFileSync(filePath); }
+  catch (_) { return null; }
 }
 async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome') {
   const template = normalizeTemplate(inputTemplate);
@@ -164,8 +174,10 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
       ctx.clip();
       const size = Math.min(layer.width, layer.height);
       ctx.drawImage(avatar, layer.x - size / 2, layer.y - size / 2, size, size);
-    } else if (layer.type === 'image' && layer.imageUrl) {
-      const image = await loadImage(await fetchSafeImage(layer.imageUrl));
+    } else if (layer.type === 'image' && (layer.imageFileId || layer.imageUrl)) {
+      const imageBuffer = layer.imageFileId ? loadGuildUpload(guild.id, layer.imageFileId) : await fetchSafeImage(layer.imageUrl);
+      if (!imageBuffer) throw new Error('Uploaded image is missing or unavailable.');
+      const image = await loadImage(imageBuffer);
       ctx.drawImage(image, x, y, layer.width, layer.height);
     } else if (layer.type === 'text') {
       const text = replaceTokens(layer.text, member, guild, mode);
@@ -191,4 +203,4 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
   }
   return Buffer.from(await canvas.encode('png'));
 }
-module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage };
+module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, loadGuildUpload };
