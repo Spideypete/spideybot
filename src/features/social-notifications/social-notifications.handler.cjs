@@ -290,6 +290,7 @@ module.exports = {
   pollAllGuilds,
   checkNow,
   checkPlatform,
+  syncLiveRoles,
   PLATFORM_API,
   PLATFORM_POLL_INTERVAL
 };
