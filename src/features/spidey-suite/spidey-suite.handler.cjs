@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const svc=require('./spidey-suite.service.cjs');
 const { ServerMessagesService } = require('../server-messages/server-messages.service.cjs');
+const { renderWelcomeImage, normalizeTemplate } = require('../../../services/welcome-image-renderer.cjs');
 const serverMessages = new ServerMessagesService();
 const advice=['Be curious before being certain.','Small consistent actions compound.','Ask clear questions and verify assumptions.','Leave systems easier to understand than you found them.'];
 const jokes=['Why did the scarecrow win an award? Because he was outstanding in his field.','I only know 25 letters of the alphabet. I do not know y.','Why do programmers prefer dark mode? Because light attracts bugs.'];
@@ -99,6 +100,16 @@ async function execute(i,ctx){
     const embed=serverMessages.buildEmbed(embedConfig,mockMember||i.user,i.guild);
     if(message)payload.content=message;
     if(embed)payload.embeds=[embed];
+    if(subscriptionManager.getGuildTier(i.guild.id)==='pro'){
+      const imageTemplate=config[commandRoot==='welcome'?'welcomeImageTemplate':'goodbyeImageTemplate'];
+      if(imageTemplate&&imageTemplate.enabled!==false){
+        try{
+          const png=await renderWelcomeImage(normalizeTemplate(imageTemplate),mockMember||i.member,i.guild,isWelcome?'welcome':'goodbye');
+          payload.files=[{attachment:png,name:'spidey-'+(isWelcome?'welcome':'goodbye')+'.png'}];
+          payload.embeds=[...(payload.embeds||[]),{color:0x1596a6,image:{url:'attachment://spidey-'+(isWelcome?'welcome':'goodbye')+'.png'}}];
+        }catch(renderError){console.error('[WELCOME IMAGE PREVIEW]',renderError.message);}
+      }
+    }
     if(!Object.keys(payload).length)payload.content=isWelcome?'Welcome message preview':'Goodbye message preview';
     const preview=await target.send({...payload,allowedMentions:{parse:[]}});
     await i.reply({content:'Preview sent to '+target.toString()+': '+preview.url,ephemeral:true});
