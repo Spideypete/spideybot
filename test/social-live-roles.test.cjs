@@ -31,11 +31,17 @@ test('assigns each configured Live role when a creator goes live', async () => {
 
 test('removes each configured Live role when a stream ends', async () => {
   const { guild, calls } = fixture(true);
-  await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], platform: 'twitch' }, false);
+  await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], assignedLiveRoleIds: ['role-1'], platform: 'twitch' }, false);
   assert.deepEqual(calls, [['remove', 'role-1']]);
 });
 
-test('does not duplicate an already assigned Live role', async () => {
+
+test('does not remove a role that was not assigned by the bot', async () => {
+  const { guild, calls } = fixture(true);
+  await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], assignedLiveRoleIds: [], platform: 'twitch' }, false);
+  assert.deepEqual(calls, []);
+});
+\ntest('does not duplicate an already assigned Live role', async () => {
   const { guild, calls } = fixture(true);
   await syncLiveRoles(guild, { memberId: 'member-1', liveRoleIds: ['role-1'], platform: 'twitch' }, true);
   assert.deepEqual(calls, []);
