@@ -80,6 +80,8 @@ function addNotification(guildId, notification) {
     platform: notification.platform,
     username: notification.username,
     channelId: notification.channelId,
+    memberId: notification.memberId || null,
+    liveRoleIds: Array.isArray(notification.liveRoleIds) ? [...new Set(notification.liveRoleIds.map(String))] : [],
     pingRoleId: notification.pingRoleId || null,
     enabled: notification.enabled !== false,
     lastChecked: null,
@@ -192,7 +194,8 @@ function updateStreamStatus(guildId, platform, username, isLive, title) {
     wasLive,
     isLive,
     notification,
-    wentLive: !wasLive && isLive
+    wentLive: !wasLive && isLive,
+    wentOffline: wasLive && !isLive
   };
 }
 
