@@ -7035,6 +7035,7 @@ app.post('/api/marketplace/create-order', async (req, res) => {
     const targetGuildId = String(req.body?.targetGuildId || '').trim();
     const details = String(req.body?.details || '').trim();
     if (!targetGuildId || !Array.isArray(req.session.guilds) || !req.session.guilds.some(g => String(g.id) === targetGuildId)) return res.status(403).json({ error: 'Choose a Discord server that is available to your signed-in account.' });
+    if (!client.guilds.cache.has(targetGuildId)) return res.status(400).json({ error: 'Add SPIDEY BOT to the selected server before purchasing a setup package.' });
     if (details.length > 1500) return res.status(400).json({ error: 'Order notes must be 1,500 characters or fewer.' });
     const amount = Number(product.price).toFixed(2);
     const accessToken = await getPayPalAccessToken();
