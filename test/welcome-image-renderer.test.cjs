@@ -35,3 +35,9 @@ test('remote image loader rejects non-HTTPS and private hosts before fetching', 
   await assert.rejects(fetchSafeImage('http://example.com/image.png'), /HTTPS/);
   await assert.rejects(fetchSafeImage('https://127.0.0.1/image.png'), /private or local/i);
 });
+
+test('normalised templates preserve only public HTTPS background image URLs', () => {
+  assert.equal(normalizeTemplate({ backgroundImageUrl: 'https://cdn.example.com/card.jpg' }).backgroundImageUrl, 'https://cdn.example.com/card.jpg');
+  assert.equal(normalizeTemplate({ backgroundImageUrl: 'http://example.com/card.jpg' }).backgroundImageUrl, '');
+  assert.equal(normalizeTemplate({ backgroundImageUrl: 'javascript:alert(1)' }).backgroundImageUrl, '');
+});
