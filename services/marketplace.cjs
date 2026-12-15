@@ -72,7 +72,7 @@ function listOrders(config) {
 }
 
 function updateFulfillment(config, orderId, status, note) {
-  const allowed = ['new', 'in_progress', 'delivered', 'refunded'];
+  const allowed = ['new', 'in_progress', 'delivered'];
   if (!allowed.includes(String(status))) throw new Error('Invalid fulfillment status.');
   const order = ensureMarketplace(config).marketplaceOrders.find(item => item.orderId === String(orderId));
   if (!order) return null;
