@@ -1,5 +1,6 @@
 import { renderAutomationBuilder } from './automation-builder.js';
 import { renderSupportCenter } from './support-center.js';
+import { renderMarketplace } from './marketplace.js';
 
 // Right-side toast notifications, replacing blocking browser alert popups.
 (function installSpideyToasts(){
@@ -1409,7 +1410,8 @@ async function buildNavigation(){
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
    {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
-   {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
+   {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')},
+   {section:'marketplace',label:'Marketplace',icon:'storefront',onClick:()=>select('marketplace')}
  ],c);
  FEATURES.forEach(group=>{
    const visible=group[1].filter(f=>f[0]!=='premium');
@@ -1550,6 +1552,11 @@ async function renderStatistics(id){
 async function select(section){
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
+ if(section==='marketplace'){
+   try{await renderMarketplace({api,esc,body,overview,workspace,title,description});}
+   catch(err){console.error('[dashboard] marketplace failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Marketplace';description.textContent='One-time purchases for your community.';body.innerHTML=card('Marketplace unavailable','Could not load the marketplace.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
+   return;
+ }
  const id=guildId();
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
  if(section==='support'){
@@ -1616,6 +1623,28 @@ window.addEventListener('storage',async event=>{
  await buildNavigation();
  await select(active);
 });
+async function handleMarketplaceReturn(){
+ const params=new URLSearchParams(window.location.search);
+ const guild=params.get('guildId')||guildId();
+ if(params.get('marketplaceCancelled')==='1'){
+   window.history.replaceState({},'',window.location.pathname+'?guildId='+encodeURIComponent(guild));
+   await select('marketplace');
+   alert('Checkout was cancelled. No marketplace order was placed.');
+   return;
+ }
+ if(params.get('marketplaceReturn')!=='1')return;
+ const orderId=params.get('token');
+ if(!orderId){alert('PayPal returned without an order reference. Open Marketplace to check your order status.');return;}
+ try{
+   const result=await api('/api/marketplace/capture-order',{method:'POST',body:JSON.stringify({orderId})});
+   if(!result.success)throw new Error(result.error||'PayPal could not verify the payment.');
+   window.history.replaceState({},'',window.location.pathname+'?guildId='+encodeURIComponent(guild));
+   await select('marketplace');
+   alert('Payment verified. Your '+String(result.order?.productName||'marketplace')+' order has been received. You can track its status in Marketplace.');
+ }catch(error){
+   alert('We could not verify the marketplace payment yet: '+(error.message||String(error))+'. Your order will only be recorded after PayPal confirms it.');
+ }
+}
 async function handlePayPalReturn(){
  const params=new URLSearchParams(window.location.search);
  if(params.get('paypalCancelled')==='1'){
@@ -1643,4 +1672,4 @@ async function handlePayPalReturn(){
   alert('We could not finish activating this purchase: '+(error.message||String(error))+'. Your payment will not grant a plan until PayPal verification succeeds.');
  }
 }
-buildNavigation().then(async()=>{await select('overview');await handlePayPalReturn();});
+buildNavigation().then(async()=>{await select('overview');await handlePayPalReturn();await handleMarketplaceReturn();});

@@ -22,6 +22,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
 <nav class="owner-tabs" aria-label="Owner console sections">
  <button type="button" class="owner-tab active" data-owner-tab="subscriptions">Subscriptions</button>
  <button type="button" class="owner-tab" data-owner-tab="support">Support Tickets <span id="supportOpenBadge"></span></button>
+ <button type="button" class="owner-tab" data-owner-tab="marketplace">Marketplace Orders <span id="marketplaceNewBadge"></span></button>
 </nav>
 <div id="subscriptionsView">
 <section class="stats" aria-label="Server subscription totals">
@@ -94,6 +95,12 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
   </section>
  </div>
 </section>
+<section id="marketplaceOrdersView" hidden>
+ <section class="panel">
+  <div class="panel-head"><div><h2>Marketplace purchases</h2><p>Review paid one-time orders and update fulfilment progress.</p></div><button class="btn" id="refreshMarketplaceOrders">↻ Refresh</button></div>
+  <div class="panel-body"><div id="marketplaceOrdersList" class="activity"><div class="empty">Loading marketplace orders…</div></div></div>
+ </section>
+</section>
 <div class="footer">Private owner controls · Access is verified server-side through your Discord account.</div>
 </div>
 <script>
@@ -102,6 +109,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  const $ = id => document.getElementById(id);
  let servers = [], purchases = [], activeFilter = 'all', selectedId = '';
  let supportTickets = [], selectedSupportTicketId = '', supportFilter = 'all', activeOwnerTab = 'subscriptions';
+ let marketplaceOrders = [];
  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const date = value => { if(!value) return 'No expiry'; const d = new Date(value); return Number.isNaN(d.getTime()) ? 'Unknown' : d.toLocaleString(); };
  const planName = tier => ({free:'Free',premium:'Premium',pro:'Pro'}[tier] || 'Free');
@@ -224,8 +232,27 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    activeOwnerTab=tab;
    $('subscriptionsView').hidden=tab!=='subscriptions';
    $('supportTicketsView').hidden=tab!=='support';
+   $('marketplaceOrdersView').hidden=tab!=='marketplace';
    document.querySelectorAll('[data-owner-tab]').forEach(button=>button.classList.toggle('active',button.dataset.ownerTab===tab));
    if(tab==='support') loadSupportTickets();
+   if(tab==='marketplace') loadMarketplaceOrders();
+ }
+ async function loadMarketplaceOrders(){
+   const list=$('marketplaceOrdersList');
+   list.innerHTML='<div class="empty">Loading marketplace orders…</div>';
+   try{
+     const data=await api('/api/owner/marketplace/orders');
+     marketplaceOrders=Array.isArray(data.orders)?data.orders:[];
+     const fresh=marketplaceOrders.filter(order=>order.fulfillmentStatus==='new').length;
+     $('marketplaceNewBadge').textContent=fresh?' · '+fresh:'';
+     if(!marketplaceOrders.length){list.innerHTML='<div class="empty">No marketplace purchases have been made yet.</div>';return;}
+     list.innerHTML=marketplaceOrders.map(order=>'<article class="activity-row" style="display:grid;gap:10px"><div><strong>'+escapeHtml(order.productName)+' · '+escapeHtml(order.currency)+' '+escapeHtml(order.amount)+'</strong><small>Order '+escapeHtml(order.orderId)+'<br>Buyer: '+escapeHtml(order.buyerName||order.buyerId)+' ('+escapeHtml(order.buyerId)+')<br>Server: '+escapeHtml(order.targetGuildId)+'<br>Paid: '+escapeHtml(date(order.paidAt))+'</small></div><div class="detail-box"><div class="detail-line"><span>Customer notes</span><span>'+escapeHtml(order.details||'—')+'</span></div><div class="detail-line"><span>PayPal capture</span><span>'+escapeHtml(order.captureId||'—')+'</span></div></div><div class="support-detail-tools"><label class="server-meta" for="market-status-'+escapeHtml(order.orderId)+'">Fulfilment</label><select id="market-status-'+escapeHtml(order.orderId)+'"><option value="new" '+(order.fulfillmentStatus==='new'?'selected':'')+'>New</option><option value="in_progress" '+(order.fulfillmentStatus==='in_progress'?'selected':'')+'>In progress</option><option value="delivered" '+(order.fulfillmentStatus==='delivered'?'selected':'')+'>Delivered</option></select><input id="market-note-'+escapeHtml(order.orderId)+'" maxlength="1000" placeholder="Customer-visible fulfilment note" value="'+escapeHtml(order.fulfillmentNote||'')+'" style="flex:1;min-width:180px;background:#0c0c14;color:var(--text);border:1px solid #333148;border-radius:8px;padding:8px"><button class="manage" type="button" data-market-save="'+escapeHtml(order.orderId)+'">Save update</button></div></article>').join('');
+     list.querySelectorAll('[data-market-save]').forEach(button=>button.addEventListener('click',async()=>{
+       const orderId=button.dataset.marketSave;button.disabled=true;button.textContent='Saving…';
+       try{await api('/api/owner/marketplace/orders/'+encodeURIComponent(orderId),{method:'PATCH',body:JSON.stringify({status:$('market-status-'+orderId).value,note:$('market-note-'+orderId).value})});await loadMarketplaceOrders();}
+       catch(error){alert(error.message||'Could not update marketplace order.');button.disabled=false;button.textContent='Save update';}
+     }));
+   }catch(error){list.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load marketplace orders.')+'</div>';}
  }
  async function loadData(){
    $('refreshBtn').disabled=true;
@@ -259,7 +286,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    }catch(err){setStatus('editorStatus',err.message,'error');}
    finally{btn.disabled=false;btn.textContent='Save plan changes';}
  }
- $('refreshBtn').addEventListener('click',()=>{loadData();if(activeOwnerTab==='support')loadSupportTickets();});
+ $('refreshBtn').addEventListener('click',()=>{loadData();if(activeOwnerTab==='support')loadSupportTickets();if(activeOwnerTab==='marketplace')loadMarketplaceOrders();});
+ $('refreshMarketplaceOrders')?.addEventListener('click',loadMarketplaceOrders);
  document.querySelectorAll('[data-owner-tab]').forEach(button=>button.addEventListener('click',()=>switchOwnerTab(button.dataset.ownerTab)));
  document.querySelectorAll('[data-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{supportFilter=button.dataset.ticketFilter;document.querySelectorAll('[data-ticket-filter]').forEach(item=>item.classList.toggle('active',item===button));loadSupportTickets();}));
  $('serverSearch').addEventListener('input',renderServers);
