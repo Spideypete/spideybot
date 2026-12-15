@@ -45,6 +45,7 @@ const helmet = require('helmet');
 const session = require("express-session");
 const { createSqliteSessionStore } = require("./services/sqlite-session-store.cjs");
 const { createSupportTicketStore } = require("./services/support-tickets.cjs");
+const marketplaceStore = require("./services/marketplace.cjs");
 const axios = require("axios");
 const {
   RateLimiter,
@@ -7013,6 +7014,129 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
     console.error('[PayPal Pro Bundle Capture Error]', error.response?.data || error.message);
     res.status(notConfigured ? 503 : 500).json({ error: notConfigured ? error.message : (error.response?.data?.message || 'Could not verify the Pro bundle payment. No server plans were changed.') });
   }
+});
+
+// ============== SPIDEYBOT MARKETPLACE ==============
+app.get('/api/marketplace/catalog', (req, res) => {
+  if (!req.session?.authenticated || !req.session?.user?.id) return res.status(401).json({ error: 'Sign in with Discord to use the marketplace.' });
+  res.json({
+    products: marketplaceStore.PRODUCTS.map(({ id, name, category, price, currency, delivery, description, includes, featured }) =>
+      ({ id, name, category, price, currency, delivery, description, includes, featured: Boolean(featured) })),
+    servers: (Array.isArray(req.session.guilds) ? req.session.guilds : []).map(guild => ({ id: String(guild.id), name: String(guild.name || 'Discord server') }))
+  });
+});
+
+app.post('/api/marketplace/create-order', async (req, res) => {
+  try {
+    if (!req.session?.authenticated || !req.session?.user?.id) return res.status(401).json({ error: 'Sign in with Discord before purchasing.' });
+    const product = marketplaceStore.getProduct(req.body?.productId);
+    if (!product) return res.status(400).json({ error: 'Choose a valid marketplace product.' });
+    const buyerId = String(req.session.user.id);
+    const targetGuildId = String(req.body?.targetGuildId || '').trim();
+    const details = String(req.body?.details || '').trim();
+    if (!targetGuildId || !Array.isArray(req.session.guilds) || !req.session.guilds.some(g => String(g.id) === targetGuildId)) return res.status(403).json({ error: 'Choose a Discord server that is available to your signed-in account.' });
+    if (details.length > 1500) return res.status(400).json({ error: 'Order notes must be 1,500 characters or fewer.' });
+    const amount = Number(product.price).toFixed(2);
+    const accessToken = await getPayPalAccessToken();
+    const returnBase = getPayPalReturnBaseUrl(req);
+    const orderData = {
+      intent: 'CAPTURE',
+      purchase_units: [{
+        reference_id: 'spidey-marketplace',
+        description: 'SpideyBot Marketplace - ' + product.name,
+        custom_id: JSON.stringify({ type: 'marketplace', productId: product.id, buyerId, targetGuildId }),
+        amount: { currency_code: product.currency, value: amount }
+      }],
+      application_context: {
+        brand_name: 'SpideyBot Marketplace', landing_page: 'NO_PREFERENCE', user_action: 'PAY_NOW',
+        return_url: returnBase + '/dashboard.html?guildId=' + encodeURIComponent(targetGuildId) + '&marketplaceReturn=1',
+        cancel_url: returnBase + '/dashboard.html?guildId=' + encodeURIComponent(targetGuildId) + '&marketplaceCancelled=1'
+      }
+    };
+    const response = await axios.post(PAYPAL_API_BASE + '/v2/checkout/orders', orderData, { headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' }, timeout: 20000 });
+    const approval = response.data.links?.find(link => link.rel === 'approve');
+    if (!response.data.id || !approval?.href) throw new Error('PayPal did not return an approval link.');
+    const config = loadConfig();
+    const store = marketplaceStore.ensureMarketplace(config);
+    store.marketplacePendingOrders[String(response.data.id)] = {
+      orderId: String(response.data.id), productId: product.id, buyerId,
+      buyerName: String(req.session.user.global_name || req.session.user.username || ''),
+      targetGuildId, details, expectedAmount: amount, currency: product.currency,
+      status: 'pending', createdAt: new Date().toISOString()
+    };
+    saveConfig(config);
+    return res.json({ orderId: String(response.data.id), approvalUrl: approval.href, amount, currency: product.currency });
+  } catch (error) {
+    const notConfigured = error.code === 'PAYPAL_NOT_CONFIGURED';
+    console.error('[Marketplace Create Order Error]', error.response?.data || error.message);
+    return res.status(notConfigured ? 503 : 500).json({ error: notConfigured ? error.message : (error.response?.data?.message || 'Could not start marketplace checkout. Please try again.') });
+  }
+});
+
+app.post('/api/marketplace/capture-order', async (req, res) => {
+  try {
+    const orderId = String(req.body?.orderId || '').trim();
+    const buyerId = String(req.session?.user?.id || '');
+    if (!req.session?.authenticated || !buyerId) return res.status(401).json({ error: 'Sign in with the purchasing Discord account to complete checkout.' });
+    if (!orderId) return res.status(400).json({ error: 'Missing PayPal order ID.' });
+    const config = loadConfig();
+    const store = marketplaceStore.ensureMarketplace(config);
+    const pending = store.marketplacePendingOrders[orderId];
+    if (!pending || pending.buyerId !== buyerId) return res.status(403).json({ error: 'This marketplace order does not belong to your Discord account.' });
+    const existing = store.marketplaceOrders.find(order => order.orderId === orderId);
+    if (existing) return res.json({ success: true, order: existing, alreadyProcessed: true });
+    if (pending.status !== 'pending') return res.status(409).json({ error: 'This marketplace order is not available for capture.' });
+    const accessToken = await getPayPalAccessToken();
+    const orderUrl = PAYPAL_API_BASE + '/v2/checkout/orders/' + encodeURIComponent(orderId);
+    const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
+    let order = (await axios.get(orderUrl, { headers, timeout: 20000 })).data;
+    if (order.status === 'APPROVED') order = (await axios.post(orderUrl + '/capture', {}, { headers, timeout: 20000 })).data;
+    const unit = order.purchase_units?.[0];
+    const capture = unit?.payments?.captures?.[0];
+    if (order.status !== 'COMPLETED' || capture?.status !== 'COMPLETED') return res.status(402).json({ error: 'PayPal has not confirmed a completed payment. No order was placed.' });
+    if (String(unit?.reference_id || '') !== 'spidey-marketplace' || String(capture?.amount?.currency_code || '') !== pending.currency || Number(capture?.amount?.value) !== Number(pending.expectedAmount)) return res.status(400).json({ error: 'The captured payment did not match the saved marketplace order. No order was placed.' });
+    let custom;
+    try { custom = JSON.parse(unit.custom_id || '{}'); } catch { return res.status(400).json({ error: 'PayPal marketplace metadata was invalid.' }); }
+    if (custom.type !== 'marketplace' || String(custom.productId) !== pending.productId || String(custom.buyerId) !== buyerId || String(custom.targetGuildId) !== pending.targetGuildId) return res.status(400).json({ error: 'PayPal order metadata did not match the saved purchase. No order was placed.' });
+    const completed = marketplaceStore.completeOrder(config, orderId, { amount: capture.amount.value, currency: capture.amount.currency_code, captureId: capture.id, paidAt: new Date().toISOString() });
+    saveConfig(config);
+    console.log('[Marketplace] Verified one-time purchase ' + orderId + ' for product ' + pending.productId);
+    return res.json({ success: true, order: completed.order, alreadyProcessed: completed.alreadyProcessed });
+  } catch (error) {
+    const notConfigured = error.code === 'PAYPAL_NOT_CONFIGURED';
+    console.error('[Marketplace Capture Error]', error.response?.data || error.message);
+    return res.status(notConfigured ? 503 : 500).json({ error: notConfigured ? error.message : (error.response?.data?.message || error.message || 'Could not verify marketplace payment.') });
+  }
+});
+
+app.get('/api/marketplace/orders', (req, res) => {
+  if (!req.session?.authenticated || !req.session?.user?.id) return res.status(401).json({ error: 'Sign in with Discord to view your orders.' });
+  const config = loadConfig();
+  const orders = marketplaceStore.listBuyerOrders(config, req.session.user.id).map(order => ({
+    orderId: order.orderId, productName: order.productName, targetGuildId: order.targetGuildId,
+    amount: order.amount, currency: order.currency, paidAt: order.paidAt,
+    fulfillmentStatus: order.fulfillmentStatus, fulfillmentNote: order.fulfillmentNote
+  }));
+  return res.json({ orders });
+});
+
+app.get('/api/owner/marketplace/orders', (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated.' });
+  const config = loadConfig();
+  if (!isConfiguredOwner(req.session.user?.id, config)) return res.status(403).json({ error: 'Owner access only.' });
+  return res.json({ orders: marketplaceStore.listOrders(config) });
+});
+
+app.patch('/api/owner/marketplace/orders/:orderId', (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated.' });
+  const config = loadConfig();
+  if (!isConfiguredOwner(req.session.user?.id, config)) return res.status(403).json({ error: 'Owner access only.' });
+  try {
+    const order = marketplaceStore.updateFulfillment(config, req.params.orderId, String(req.body?.status || ''), String(req.body?.note || ''));
+    if (!order) return res.status(404).json({ error: 'Marketplace order not found.' });
+    saveConfig(config);
+    return res.json({ success: true, order });
+  } catch (error) { return res.status(400).json({ error: error.message || 'Could not update order.' }); }
 });
 
 // PayPal webhooks are informational only; plan activation happens after the authenticated,
