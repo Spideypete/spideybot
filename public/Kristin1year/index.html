@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#160d2c">
+<meta name="description" content="A little letter for our first anniversary.">
+<title>For My Honey Bear ❤️</title>
+<style>
+:root{color-scheme:dark;--purple:#8d63c7;--deep:#160d2c;--blue:#087e91;--ink:#f7f0ff;--muted:#c9badb}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:radial-gradient(ellipse at 15% 15%,#38205c 0,transparent 42%),radial-gradient(ellipse at 85% 80%,#064b5a 0,transparent 42%),linear-gradient(145deg,#10091f,#101e31 55%,#081c28);color:var(--ink);font-family:Georgia,'Palatino Linotype',serif}
+.ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.heart{position:absolute;bottom:-70px;opacity:0;animation:floatUp linear infinite;filter:drop-shadow(0 0 12px currentColor)}
+.heart.p{color:#b58be8}.heart.b{color:#39b9c8}
+@keyframes floatUp{0%{transform:translateY(0) rotate(-12deg) scale(.75);opacity:0}10%{opacity:.55}85%{opacity:.35}100%{transform:translateY(-115vh) rotate(22deg) scale(1.25);opacity:0}}
+main{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:34px 16px}
+.shell{width:min(760px,100%);text-align:center}
+.kicker{font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#b9a1d6;margin-bottom:18px}
+.cover{position:relative;margin:auto;width:min(510px,100%);padding:46px 28px 42px;border:1px solid #9c78c755;border-radius:24px;background:linear-gradient(145deg,#26163fdd,#102d3bdd);box-shadow:0 25px 90px #0008,inset 0 1px #ffffff16;backdrop-filter:blur(12px)}
+.seal{width:74px;height:74px;margin:0 auto 22px;display:grid;place-items:center;border-radius:50%;font-size:32px;background:linear-gradient(145deg,#68449a,#075c6a);box-shadow:0 0 35px #9168c855}
+h1{font-size:clamp(32px,7vw,48px);font-weight:normal;line-height:1.08;margin:0 0 12px}
+.cover p{color:var(--muted);font-size:16px;line-height:1.7;margin:0 auto 26px;max-width:350px}
+.open-btn{border:0;border-radius:999px;padding:14px 26px;color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.08em;background:linear-gradient(100deg,#7952ad,#087e91);box-shadow:0 10px 30px #08081688;cursor:pointer;transition:transform .2s,filter .2s}
+.open-btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.open-btn:focus-visible,.tab:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.letter{display:none;text-align:left;margin:0 auto;width:min(700px,100%);border:1px solid #9c78c755;border-radius:22px;background:linear-gradient(155deg,#211538f2,#102b38f2);box-shadow:0 25px 90px #0009;overflow:hidden;animation:reveal .7s ease both}
+.letter.show{display:block}
+@keyframes reveal{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.letter-top{padding:25px 28px 18px;border-bottom:1px solid #ffffff16;background:linear-gradient(90deg,#69449a33,#087e9133)}
+.letter-topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.letter-label{font:600 10px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#cbb4e5}
+.tabs{display:flex;gap:6px;padding:4px;border-radius:999px;background:#090d1a88;border:1px solid #ffffff1c}
+.tab{border:0;border-radius:999px;padding:9px 15px;background:transparent;color:#cdbfdb;font:600 12px system-ui,sans-serif;cursor:pointer}
+.tab[aria-selected=true]{color:#fff;background:linear-gradient(100deg,#7952ad,#087e91);box-shadow:0 3px 12px #0004}
+.letter-title{font-size:clamp(25px,5vw,34px);font-weight:normal;margin:19px 0 0}
+.letter-body{padding:26px 30px 34px;font-size:16px;line-height:1.88;color:#f0e9f8}
+.letter-body p{margin:0 0 18px}
+.letter-body .signoff{margin-top:26px;color:#d5b9f2}
+.letter-body[hidden]{display:none}
+.footer{text-align:center;color:#a997bc;font:11px system-ui,sans-serif;letter-spacing:.08em;padding:18px}
+@media(max-width:520px){main{padding:22px 12px}.cover{padding:38px 22px}.letter-top{padding:20px 18px 16px}.letter-body{padding:22px 20px 28px;font-size:15px;line-height:1.82}.tab{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true" id="hearts"></div>
+<main>
+<div class="shell">
+<div class="kicker">A little something, just for you</div>
+<section class="cover" id="cover">
+<div class="seal">❤️💜💙</div>
+<h1>For My Honey Bear</h1>
+<p>One year of us, a thousand little memories, and so much more still waiting. Open your letter, my love.</p>
+<button class="open-btn" id="openLetter" type="button">OPEN YOUR LETTER&nbsp; ✉</button>
+</section>
+<article class="letter" id="letter" aria-label="Anniversary letter">
+<header class="letter-top">
+<div class="letter-topline">
+<span class="letter-label">One year · Always us</span>
+<div class="tabs" role="tablist" aria-label="Choose letter language">
+<button class="tab" id="englishTab" type="button" role="tab" aria-selected="true" aria-controls="englishLetter">English</button>
+<button class="tab" id="germanTab" type="button" role="tab" aria-selected="false" aria-controls="germanLetter">Deutsch</button>
+</div>
+</div>
+<h2 class="letter-title">Happy 1 Year, Honey Bear ❤️💜💙</h2>
+</header>
+<section class="letter-body" id="englishLetter" role="tabpanel" aria-labelledby="englishTab" lang="en">
+<p>My dearest Honey Bear, ❤️💜💙</p>
+<p>Happy 1 year anniversary to us, my Honey Bear! 🥹❤️</p>
+<p>First of all, thank you for the beautiful message you sent me. I genuinely appreciate every word you wrote. It made my day extra special, and I honestly don't think you realise just how much those words mean to me. I read your message with so much appreciation for having you in my life, and I wanted to make sure I gave you something equally special in return.</p>
+<p>It's been a whole year since our paths crossed, and what a wonderful year it has been. When I think about everything we've shared, all the conversations, laughter, teasing, silly moments and even the little disagreements, I can't help but feel grateful for the journey we've had together.</p>
+<p>You've become such a big part of my everyday life. You're someone I look forward to talking to, someone I want to share random things with, someone I can be completely silly around, and someone whose presence makes even the most ordinary days feel a little more special.</p>
+<p>I especially adore the little things about us. Our teasing, our jokes, the random conversations that somehow go on forever, and all the funny moments that only we would understand. These are the things I treasure, and I hope we never lose that special little world we've created together. 🤭</p>
+<p>Of course, there's one thing I wish I could change, and that's the distance between us. I wish I could be there to give you random hugs, hold your hand, steal little kisses, annoy you in person and simply spend time with you. No screens, no waiting, no counting the days until we can see each other. Just us, enjoying each other's company.</p>
+<p>I look forward to the day when I can finally turn all those little wishes into reality. The random dates, spontaneous adventures, long drives, silly pictures, cuddles, laughter and all the memories we haven't made yet. I want us to have so many stories to look back on that we'll probably spend hours laughing about them.</p>
+<p>Thank you for being my Honey Bear. Thank you for your patience, your sweetness, your attention, your time and for making this past year so memorable. Thank you for the effort you put into us and for making me feel like I have someone special to share my days with.</p>
+<p>And here's to us having many more anniversaries, many more memories, countless laughs and hopefully a lot less distance between us.</p>
+<p>You will always be my Honey Bear, my favourite person to annoy, my favourite notification, my little troublemaker and the person I can't wait to make more memories with.</p>
+<p>Happy 1 year, my Honey Bear. Here's to everything we've been and everything that's still waiting for us. 🥰❤️</p>
+<p>I miss you more than words can explain.</p>
+<p class="signoff">Your passenger prince,<br>Your Kane 🐱💜💙</p>
+</section>
+<section class="letter-body" id="germanLetter" role="tabpanel" aria-labelledby="germanTab" lang="de" hidden>
+<p>Mein liebstes Honey Bear, ❤️💜💙</p>
+<p>Alles Gute zu unserem ersten Jahrestag, mein Honey Bear! 🥹❤️</p>
+<p>Zuerst möchte ich dir für die wunderschöne Nachricht danken, die du mir geschickt hast. Ich schätze jedes einzelne Wort, das du geschrieben hast, wirklich sehr. Du hast meinen Tag damit noch besonderer gemacht, und ich glaube, du weißt gar nicht, wie viel mir deine Worte bedeuten. Ich habe deine Nachricht mit so viel Freude und Dankbarkeit gelesen und wollte dir unbedingt etwas genauso Besonderes zurückgeben.</p>
+<p>Es ist tatsächlich schon ein ganzes Jahr her, seit sich unsere Wege gekreuzt haben, und was für ein wunderschönes Jahr es gewesen ist. Wenn ich an all das denke, was wir miteinander geteilt haben – unsere Gespräche, unser Lachen, das gegenseitige Necken, unsere albernen Momente und sogar die kleinen Meinungsverschiedenheiten –, bin ich einfach dankbar für unseren gemeinsamen Weg.</p>
+<p>Du bist zu einem so wichtigen Teil meines Alltags geworden. Du bist die Person, mit der ich mich jeden Tag auf Gespräche freue, mit der ich die zufälligsten Dinge teilen möchte und bei der ich einfach albern sein kann. Allein deine Anwesenheit macht selbst ganz gewöhnliche Tage ein bisschen besonderer.</p>
+<p>Besonders liebe ich die kleinen Dinge zwischen uns. Unser gegenseitiges Necken, unsere Witze, die zufälligen Gespräche, die irgendwie nie enden wollen, und all die lustigen Momente, die nur wir beide verstehen. Genau diese Dinge bedeuten mir unglaublich viel, und ich hoffe, dass wir diese kleine besondere Welt, die wir gemeinsam geschaffen haben, niemals verlieren. 🤭</p>
+<p>Natürlich gibt es eine Sache, die ich gerne ändern würde, und das ist die Entfernung zwischen uns. Ich wünschte, ich könnte einfach bei dir sein, dich spontan umarmen, deine Hand halten, dir kleine Küsse stehlen, dich persönlich ein bisschen ärgern und einfach Zeit mit dir verbringen. Keine Bildschirme, kein Warten und kein Zählen der Tage, bis wir uns endlich wiedersehen. Einfach nur wir beide, die ihre gemeinsame Zeit genießen.</p>
+<p>Ich freue mich auf den Tag, an dem ich all diese kleinen Wünsche endlich Wirklichkeit werden lassen kann. Unsere spontanen Dates, gemeinsamen Abenteuer, langen Autofahrten, albernen Fotos, Kuschelmomente, unser Lachen und all die Erinnerungen, die noch vor uns liegen. Ich möchte, dass wir irgendwann so viele gemeinsame Geschichten haben, dass wir stundenlang darüber lachen können.</p>
+<p>Danke, dass du mein Honey Bear bist. Danke für deine Geduld, deine Zärtlichkeit, deine Aufmerksamkeit, deine Zeit und dafür, dass du dieses vergangene Jahr so unvergesslich gemacht hast. Danke für all die Mühe, die du in uns steckst, und dafür, dass du mir das Gefühl gibst, jemanden Besonderen an meiner Seite zu haben, mit dem ich meinen Alltag teilen kann.</p>
+<p>Auf viele weitere Jahrestage, noch mehr gemeinsame Erinnerungen, unzählige Momente voller Lachen und hoffentlich viel weniger Entfernung zwischen uns.</p>
+<p>Du wirst immer mein Honey Bear sein, die Person, die ich am liebsten ärgere, meine liebste Benachrichtigung, mein kleiner Wirbelwind und die Person, mit der ich es kaum erwarten kann, noch viele weitere Erinnerungen zu schaffen.</p>
+<p>Alles Gute zu unserem ersten Jahrestag, mein Honey Bear. Auf alles, was wir bisher gemeinsam erlebt haben, und auf alles Wunderschöne, das noch vor uns liegt. 🥰❤️</p>
+<p>Ich vermisse dich mehr, als Worte es beschreiben können.</p>
+<p class="signoff">Dein Beifahrer-Prinz,<br>dein Kane 🐱💜💙</p>
+</section>
+<div class="footer">MIT LIEBE · WITH LOVE · ❤️ 💜 💙</div>
+</article>
+</div>
+</main>
+<script>
+(function(){
+const hearts=document.getElementById('hearts');
+const symbols=['♥','♡','❤'];
+for(let i=0;i<24;i++){
+ const el=document.createElement('span');
+ el.className='heart '+(i%2?'p':'b');
+ el.textContent=symbols[i%symbols.length];
+ el.style.left=(Math.random()*100)+'%';
+ el.style.fontSize=(14+Math.random()*24)+'px';
+ el.style.animationDuration=(13+Math.random()*17)+'s';
+ el.style.animationDelay=(-Math.random()*28)+'s';
+ hearts.appendChild(el);
+}
+const cover=document.getElementById('cover'),letter=document.getElementById('letter');
+document.getElementById('openLetter').addEventListener('click',()=>{
+ cover.hidden=true;letter.classList.add('show');
+ window.scrollTo({top:0,behavior:'smooth'});
+});
+function setLanguage(language){
+ const english=language==='en';
+ document.getElementById('englishLetter').hidden=!english;
+ document.getElementById('germanLetter').hidden=english;
+ document.getElementById('englishTab').setAttribute('aria-selected',String(english));
+ document.getElementById('germanTab').setAttribute('aria-selected',String(!english));
+ document.documentElement.lang=language;
+}
+document.getElementById('englishTab').addEventListener('click',()=>setLanguage('en'));
+document.getElementById('germanTab').addEventListener('click',()=>setLanguage('de'));
+})();
+</script>
+</body>
+</html>
