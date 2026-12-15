@@ -103,6 +103,7 @@ function normalizeTemplate(input) {
     enabled: source.enabled !== false,
     width, height,
     background: safeColour(source.background, DEFAULT_TEMPLATE.background),
+    backgroundImageUrl: typeof source.backgroundImageUrl === 'string' && /^https:\/\//i.test(source.backgroundImageUrl.trim()) ? source.backgroundImageUrl.trim().slice(0, 2048) : '',
     layers: layers.map((raw, index) => {
       const item = raw && typeof raw === 'object' ? raw : {};
       let type = allowed.has(item.type) ? item.type : 'text';
@@ -164,6 +165,14 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = template.background;
   ctx.fillRect(0, 0, template.width, template.height);
+  if (template.backgroundImageUrl) {
+    const backgroundBuffer = await fetchSafeImage(template.backgroundImageUrl);
+    const backgroundImage = assertImageDimensions(await loadImage(backgroundBuffer));
+    const scale = Math.max(template.width / backgroundImage.width, template.height / backgroundImage.height);
+    const drawWidth = backgroundImage.width * scale;
+    const drawHeight = backgroundImage.height * scale;
+    ctx.drawImage(backgroundImage, (template.width - drawWidth) / 2, (template.height - drawHeight) / 2, drawWidth, drawHeight);
+  }
   const avatarUrl = member?.user?.displayAvatarURL?.({ extension: 'png', size: 256 });
   let avatar = null;
   if (avatarUrl && template.layers.some(layer => layer.type === 'avatar')) {

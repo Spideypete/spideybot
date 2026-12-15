@@ -25,3 +25,9 @@ test('layer creation, deletion, ordering and template save controls are wired', 
   assert.match(source, /querySelector\('\[data-down\]'\)/);
   assert.match(source, /api\/config\/server-messages/);
 });
+
+test('canvas exposes and previews a saved public HTTPS background image URL', () => {
+  assert.match(source, /data-canvas-field=\"backgroundImageUrl\"/);
+  assert.match(source, /backgroundPreviewImage/);
+  assert.match(source, /current\(\)\.backgroundImageUrl=value\.slice\(0,2048\)/);
+});
