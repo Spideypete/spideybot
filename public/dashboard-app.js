@@ -1408,6 +1408,7 @@ async function buildNavigation(){
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
    {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')},
+   {section:'marketplace',label:'Marketplace',icon:'storefront',onClick:()=>select('marketplace')},
    {section:'bot-manager',label:'Bot Manager',icon:'shield-check',onClick:()=>select('bot-manager')}
   ],config);
   FEATURES.forEach(group=>{
@@ -1554,6 +1555,11 @@ async function renderStatistics(id){
 async function select(section){
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
+ if(section==='marketplace'){
+   try{const {renderMarketplace}=await import('./marketplace.js');await renderMarketplace({api,esc,body,overview,workspace,title,description});}
+   catch(err){console.error('[dashboard] marketplace failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Marketplace';description.textContent='One-time purchases for your community.';body.innerHTML=card('Marketplace unavailable','Could not load the marketplace.','<div class="activity-row"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div>');}
+   return;
+ }
  const id=guildId();
  if(section==='bot-manager'){
    if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','Choose a Discord server before opening Bot Manager.','');return;}
@@ -1656,5 +1662,14 @@ async function handlePayPalReturn(){
   alert('We could not finish activating this purchase: '+(error.message||String(error))+'. Your payment will not grant a plan until PayPal verification succeeds.');
  }
 }
+async function handleMarketplaceReturn(){
+ const params=new URLSearchParams(window.location.search),guild=params.get('guildId')||guildId();
+ if(params.get('marketplaceCancelled')==='1'){window.history.replaceState({},'',window.location.pathname+'?guildId='+encodeURIComponent(guild));await select('marketplace');alert('Checkout was cancelled. No marketplace order was placed.');return;}
+ if(params.get('marketplaceReturn')!=='1')return;
+ const orderId=params.get('token');
+ if(!orderId){alert('PayPal returned without an order reference. Open Marketplace to check your order status.');return;}
+ try{const result=await api('/api/marketplace/capture-order',{method:'POST',body:JSON.stringify({orderId})});if(!result.success)throw new Error(result.error||'PayPal could not verify the payment.');window.history.replaceState({},'',window.location.pathname+'?guildId='+encodeURIComponent(guild));await select('marketplace');alert('Payment verified. Your order has been received and appears in My Orders.');}
+ catch(error){alert('We could not verify the marketplace payment yet: '+(error.message||String(error))+'. No order is marked paid until PayPal confirms it.');}
+}
 window.spideyDashboardSelect=select;
-buildNavigation().then(async()=>{await select('overview');await handlePayPalReturn();});
+buildNavigation().then(async()=>{await select('overview');await handlePayPalReturn();await handleMarketplaceReturn();});
