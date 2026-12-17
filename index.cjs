@@ -9451,6 +9451,93 @@ app.get("/api/channels/:guildId", async (req, res) => {
   res.json({ channels });
 });
 
+// Bot Manager: search server bots and remove selected bot accounts.
+app.get("/api/bot-manager/:guildId/bots", async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found" });
+    const access = await getDashboardGuildAccess(req, guild);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    if (!access.member.permissions.has(PermissionFlagsBits.KickMembers)) return res.status(403).json({ error: "You need Kick Members permission to manage bots." });
+    await guild.members.fetch().catch(() => {});
+    const bots = guild.members.cache.filter(member => member.user.bot && member.id !== client.user.id)
+      .map(member => ({ id: member.id, username: member.user.username, displayName: member.displayName, avatar: member.user.displayAvatarURL({ extension: "png", size: 64 }) }))
+      .sort((a,b) => a.displayName.localeCompare(b.displayName));
+    return res.json({ bots });
+  } catch (error) {
+    console.error("[Bot Manager] bot list failed:", error);
+    return res.status(500).json({ error: "Could not load bots in this server." });
+  }
+});
+
+app.post("/api/bot-manager/:guildId/remove-bot", async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found" });
+    const access = await getDashboardGuildAccess(req, guild);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    if (!access.member.permissions.has(PermissionFlagsBits.KickMembers)) return res.status(403).json({ error: "You need Kick Members permission to remove bots." });
+    const botId = String(req.body?.botId || "");
+    if (!/^\d{17,20}$/.test(botId)) return res.status(400).json({ error: "Select a valid bot account." });
+    if (botId === client.user.id) return res.status(400).json({ error: "SpideyBot cannot remove itself." });
+    const target = await guild.members.fetch(botId).catch(() => null);
+    if (!target || !target.user.bot) return res.status(404).json({ error: "That bot is not a member of this server." });
+    const botMember = guild.members.me || await guild.members.fetch(client.user.id);
+    if (!botMember.permissions.has(PermissionFlagsBits.KickMembers)) return res.status(403).json({ error: "SpideyBot needs Kick Members permission." });
+    if (!target.kickable) return res.status(403).json({ error: "Discord will not allow SpideyBot to remove this bot. Check role hierarchy and permissions." });
+    await target.kick("Removed manually using SpideyBot Bot Manager");
+    return res.json({ success: true, removedBotId: botId, message: "Bot removed from this Discord server." });
+  } catch (error) {
+    console.error("[Bot Manager] remove bot failed:", error);
+    return res.status(500).json({ error: "Could not remove that bot. Check Discord permissions and role hierarchy." });
+  }
+});
+
+// Bot Manager: search members and assign a selected manageable role.
+app.get("/api/bot-manager/:guildId/members", async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found" });
+    const access = await getDashboardGuildAccess(req, guild);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    const query = String(req.query.q || "").trim().toLowerCase();
+    if (query.length < 2) return res.json({ members: [] });
+    await guild.members.fetch().catch(() => {});
+    const members = guild.members.cache.filter(member =>
+      !member.user.bot && (member.user.username.toLowerCase().includes(query) || member.displayName.toLowerCase().includes(query) || member.id.includes(query))
+    ).first(20).map(member => ({ id: member.id, username: member.user.username, displayName: member.displayName, avatar: member.user.displayAvatarURL({ extension: "png", size: 64 }) }));
+    return res.json({ members });
+  } catch (error) {
+    console.error("[Bot Manager] member search failed:", error);
+    return res.status(500).json({ error: "Could not search server members." });
+  }
+});
+
+app.post("/api/bot-manager/:guildId/give-role", async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found" });
+    const access = await getDashboardGuildAccess(req, guild);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    if (!access.member.permissions.has(PermissionFlagsBits.ManageRoles)) return res.status(403).json({ error: "You need Manage Roles permission." });
+    const memberId = String(req.body?.memberId || "");
+    const roleId = String(req.body?.roleId || "");
+    const member = await guild.members.fetch(memberId).catch(() => null);
+    const role = await guild.roles.fetch(roleId).catch(() => null);
+    if (!member || member.user.bot) return res.status(404).json({ error: "Select a valid server member." });
+    if (!role || role.id === guild.id || role.managed) return res.status(400).json({ error: "That role cannot be assigned manually." });
+    const botMember = guild.members.me || await guild.members.fetch(client.user.id);
+    if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) return res.status(403).json({ error: "SpideyBot needs Manage Roles permission." });
+    if (!role.editable) return res.status(403).json({ error: "SpideyBot's highest role must be above the selected role." });
+    if (access.member.id !== guild.ownerId && role.position >= access.member.roles.highest.position) return res.status(403).json({ error: "You cannot assign a role at or above your highest role." });
+    await member.roles.add(role, "Role assigned manually using SpideyBot Role Giver");
+    return res.json({ success: true, memberId, roleId, message: "Role assigned successfully." });
+  } catch (error) {
+    console.error("[Bot Manager] role assignment failed:", error);
+    return res.status(500).json({ error: "Could not assign the role. Check role hierarchy and permissions." });
+  }
+});
+
 // Get all roles in a guild
 app.get("/api/guild/:guildId/roles", (req, res) => {
   if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });

@@ -1,0 +1,35 @@
+export async function renderBotManager({id,api,esc,body,overview,workspace,title,description}){
+ overview.hidden=true;workspace.hidden=false;title.textContent='Bot Manager';description.textContent='Remove bots from this server and assign roles to members.';
+ body.innerHTML='<div class="card panel"><div class="panel-title">Loading Bot Manager…</div></div>';
+ const [botData,roleData]=await Promise.all([api('/api/bot-manager/'+encodeURIComponent(id)+'/bots'),api('/api/guild/'+encodeURIComponent(id)+'/roles')]);
+ const bots=botData.bots||[],roles=(roleData.roles||[]).filter(role=>role.name!=='@everyone');
+ const style=document.createElement('style');style.id='spidey-bot-manager-style';
+ style.textContent='.bm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.bm-card{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:17px;display:grid;gap:12px}.bm-card h3{margin:0;font-size:15px}.bm-muted{color:var(--muted);font-size:11px;line-height:1.5}.bm-list{display:grid;gap:8px}.bm-item{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--border);border-radius:10px}.bm-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;background:var(--surface2)}.bm-item-main{flex:1;min-width:0}.bm-item-main strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis}.bm-item-main small{color:var(--muted);font-size:10px}.bm-danger{border:1px solid rgba(210,75,85,.45);color:#e47c84;background:rgba(210,75,85,.1);border-radius:8px;padding:8px 10px;font-size:11px;font-weight:750}.bm-control{width:100%;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:10px}.bm-primary{border:0;border-radius:9px;padding:10px 13px;background:linear-gradient(135deg,#68458e,#247b83);color:#fff;font-weight:800}.bm-results{display:grid;gap:6px;max-height:240px;overflow:auto}.bm-result{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--surface2);color:var(--text)}.bm-result[aria-pressed=true]{border-color:var(--petrol)}';
+ if(!document.getElementById(style.id))document.head.appendChild(style);
+ body.innerHTML='<div class="bm-grid"><section class="bm-card"><h3>Remove another bot</h3><p class="bm-muted">Choose a bot installed in this server. Removing it kicks its bot account out of this server; it does not delete the bot application or remove it from other servers.</p><div class="bm-list">'+(bots.length?bots.map(bot=>'<div class="bm-item"><img class="bm-avatar" src="'+esc(bot.avatar||'')+'" alt=""><div class="bm-item-main"><strong>'+esc(bot.displayName)+'</strong><small>'+esc(bot.username)+' · '+esc(bot.id)+'</small></div><button class="bm-danger" type="button" data-remove-bot="'+esc(bot.id)+'">Remove</button></div>').join(''):'<p class="bm-muted">No other bots were found in this server.</p>')+'</div><p class="bm-muted">Requires your Discord account and SpideyBot to have Kick Members permission. Discord role hierarchy can prevent removal.</p></section><section class="bm-card"><h3>Role giver</h3><p class="bm-muted">Search for a member by username or server nickname, select them, then choose a role to assign.</p><input id="bmMemberSearch" class="bm-control" type="search" placeholder="Search member name…"><div id="bmMemberResults" class="bm-results"><span class="bm-muted">Type at least two characters to search.</span></div><div id="bmSelectedMember" class="bm-muted">No member selected.</div><label class="bm-muted" for="bmRoleSelect">Role to give</label><select id="bmRoleSelect" class="bm-control"><option value="">Choose a role…</option>'+roles.map(role=>'<option value="'+esc(role.id)+'">'+esc(role.name)+'</option>').join('')+'</select><button id="bmGiveRole" class="bm-primary" type="button" disabled>Give role</button><div id="bmStatus" class="bm-muted" role="status"></div><p class="bm-muted">Requires Manage Roles. SpideyBot and your account must be above the selected role in Discord's role hierarchy.</p></section></div>';
+ body.querySelectorAll('[data-remove-bot]').forEach(button=>button.addEventListener('click',async()=>{
+  const bot=bots.find(item=>item.id===button.dataset.removeBot);if(!bot)return;
+  if(!window.confirm('Remove '+bot.displayName+' from this Discord server? This kicks the bot account out of this server.'))return;
+  button.disabled=true;button.textContent='Removing…';
+  try{await api('/api/bot-manager/'+encodeURIComponent(id)+'/remove-bot',{method:'POST',body:JSON.stringify({botId:bot.id})});button.closest('.bm-item').remove();}
+  catch(error){alert(error.message||'Could not remove bot.');button.disabled=false;button.textContent='Remove';}
+ }));
+ let selected=null,searchTimer=null;
+ const search=document.getElementById('bmMemberSearch'),results=document.getElementById('bmMemberResults'),selectedLabel=document.getElementById('bmSelectedMember'),give=document.getElementById('bmGiveRole'),status=document.getElementById('bmStatus'),roleSelect=document.getElementById('bmRoleSelect');
+ search.addEventListener('input',()=>{
+  clearTimeout(searchTimer);selected=null;give.disabled=true;selectedLabel.textContent='No member selected.';
+  const q=search.value.trim();if(q.length<2){results.innerHTML='<span class="bm-muted">Type at least two characters to search.</span>';return;}
+  results.innerHTML='<span class="bm-muted">Searching…</span>';
+  searchTimer=setTimeout(async()=>{try{
+   const data=await api('/api/bot-manager/'+encodeURIComponent(id)+'/members?q='+encodeURIComponent(q));const members=data.members||[];
+   results.innerHTML=members.length?members.map(member=>'<button type="button" class="bm-result" data-member="'+esc(member.id)+'"><img class="bm-avatar" src="'+esc(member.avatar||'')+'" alt=""><span><strong>'+esc(member.displayName)+'</strong><br><small>'+esc(member.username)+'</small></span></button>').join(''):'<span class="bm-muted">No matching members found.</span>';
+   results.querySelectorAll('[data-member]').forEach(button=>button.addEventListener('click',()=>{selected=members.find(member=>member.id===button.dataset.member);selectedLabel.textContent=selected.displayName+' (@'+selected.username+')';give.disabled=!roleSelect.value;results.querySelectorAll('[data-member]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));}));
+  }catch(error){results.textContent=error.message||'Member search failed.';}},250);
+ });
+ roleSelect.addEventListener('change',()=>{give.disabled=!selected||!roleSelect.value;});
+ give.addEventListener('click',async()=>{if(!selected||!roleSelect.value)return;give.disabled=true;give.textContent='Assigning…';status.textContent='';
+  try{await api('/api/bot-manager/'+encodeURIComponent(id)+'/give-role',{method:'POST',body:JSON.stringify({memberId:selected.id,roleId:roleSelect.value})});status.textContent='Role assigned successfully.';}
+  catch(error){status.textContent=error.message||'Could not assign role.';}
+  finally{give.textContent='Give role';give.disabled=!selected||!roleSelect.value;}
+ });
+}
