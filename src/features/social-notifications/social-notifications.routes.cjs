@@ -94,7 +94,7 @@ router.post('/:guildId', auth, requireGuildAccess, express.json(), async (req, r
       const role = await guild.roles.fetch(roleId);
       if (!role || role.id === guild.id || !role.editable) return res.status(400).json({ success: false, error: 'One or more selected roles cannot be managed by SpideyBot. Move the bot role above those roles and try again.' });
     }
-    if (!member.manageable) return res.status(400).json({ success: false, error: 'SpideyBot cannot manage roles for that member because of Discord role hierarchy.' });
+    // Discord role hierarchy is enforced against the roles being assigned. Do not reject a member merely because their current highest role is above the bot; a lower, editable Live role may still be assignable.
   } catch (error) {
     return res.status(400).json({ success: false, error: error.message || 'Could not validate the selected member and roles.' });
   }
