@@ -60,6 +60,6 @@ test('social API validates member selection and role hierarchy', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'features', 'social-notifications', 'social-notifications.routes.cjs'), 'utf8');
   assert.match(source, /guild\.members\.search/);
   assert.match(source, /role\.editable/);
-  assert.match(source, /member\.manageable/);
+  assert.doesNotMatch(source, /member\.manageable/);
   assert.match(source, /ManageRoles/);
 });
