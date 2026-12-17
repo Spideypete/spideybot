@@ -3730,6 +3730,9 @@ client.on("interactionCreate", async (interaction) => {
   // /ask is owned by the dedicated AI assistant handler. Do not let this legacy
   // monolith process it or send a competing generic failure response.
   if (interaction.isChatInputCommand() && interaction.commandName === "ask") return;
+  // Birthday commands are owned by the integrated Spidey Suite handler above.
+  // Keep the legacy monolith from racing it and replying "Unknown slash command!".
+  if (interaction.isChatInputCommand() && ["birthday", "birthdays"].includes(interaction.commandName)) return;
 
   // Slash commands handled by the unified bridge above must not be dispatched a
   // second time here. This listener handles only legacy commands and components.
