@@ -6455,6 +6455,63 @@ app.get('/api/owner/stats', (req, res) => {
   res.json({ totalServers: client.guilds.cache.size, freeCount, premiumCount, proCount, newThisWeek, servers, purchases: purchaseHistory, generatedAt: new Date(now).toISOString() });
 });
 
+// Owner announcement publisher: use each Community server's configured Updates channel.
+function isOwnerConsoleRequest(req) {
+  const config = loadConfig();
+  return !!req.session?.authenticated && (isTestingOwnerSession(req) || isConfiguredOwner(req.session.user?.id, config));
+}
+app.get('/api/owner/community-updates/destinations', async (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
+  if (!isOwnerConsoleRequest(req)) return res.status(403).json({ error: 'Owner access only.' });
+  const destinations = [];
+  for (const guild of client.guilds.cache.values()) {
+    if (!guild.features?.includes('COMMUNITY')) continue;
+    const channelId = guild.publicUpdatesChannelId;
+    if (!channelId) {
+      destinations.push({ guildId: guild.id, guildName: guild.name, channelId: null, channelName: null, ready: false, reason: 'No Community Updates channel is configured.' });
+      continue;
+    }
+    const channel = await guild.channels.fetch(channelId).catch(() => null);
+    const me = guild.members.me;
+    const canSend = !!channel?.isTextBased?.() && !!me && channel.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel) && channel.permissionsFor(me)?.has(PermissionFlagsBits.SendMessages);
+    destinations.push({
+      guildId: guild.id, guildName: guild.name, channelId,
+      channelName: channel?.name || 'Unknown channel',
+      ready: canSend,
+      reason: !channel ? 'Configured channel is unavailable.' : !canSend ? 'SpideyBot needs View Channel and Send Messages permissions.' : null
+    });
+  }
+  return res.json({ destinations, generatedAt: new Date().toISOString() });
+});
+app.post('/api/owner/community-updates/send', async (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
+  if (!isOwnerConsoleRequest(req)) return res.status(403).json({ error: 'Owner access only.' });
+  const title = String(req.body?.title || '').trim();
+  const message = String(req.body?.message || '').trim();
+  if (!title || title.length > 256) return res.status(400).json({ error: 'Enter a title between 1 and 256 characters.' });
+  if (!message || message.length > 4000) return res.status(400).json({ error: 'Enter a message between 1 and 4,000 characters.' });
+  const destinations = [];
+  for (const guild of client.guilds.cache.values()) {
+    if (!guild.features?.includes('COMMUNITY')) continue;
+    const channelId = guild.publicUpdatesChannelId;
+    const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
+    const me = guild.members.me;
+    const permissions = channel?.permissionsFor?.(me);
+    if (!channelId || !channel?.isTextBased?.() || !permissions?.has(PermissionFlagsBits.ViewChannel) || !permissions?.has(PermissionFlagsBits.SendMessages)) {
+      destinations.push({ guildId: guild.id, guildName: guild.name, success: false, reason: !channelId ? 'No Community Updates channel configured.' : !channel ? 'Configured channel unavailable.' : 'Missing View Channel or Send Messages permission.' });
+      continue;
+    }
+    try {
+      const embed = new EmbedBuilder().setColor(0x286f78).setTitle(title).setDescription(message).setFooter({ text: 'SPIDEY BOT · Community Update' }).setTimestamp();
+      await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+      destinations.push({ guildId: guild.id, guildName: guild.name, channelName: channel.name, success: true });
+    } catch (error) {
+      destinations.push({ guildId: guild.id, guildName: guild.name, success: false, reason: error.message || 'Discord rejected the message.' });
+    }
+  }
+  return res.json({ success: true, sent: destinations.filter(item => item.success).length, failed: destinations.filter(item => !item.success).length, results: destinations });
+});
+
 app.post('/api/owner/force-refresh', async (req, res) => {
   if (!req.session.authenticated) {
     return res.status(401).json({ error: 'Not authenticated' });
