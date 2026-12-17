@@ -7132,14 +7132,13 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
    try{const order=marketplaceStore.updateFulfillment(config,req.params.orderId,String(req.body?.status||''),String(req.body?.note||''));if(!order)return res.status(404).json({error:'Marketplace order not found.'});saveConfig(config);return res.json({success:true,order});}
    catch(error){return res.status(400).json({error:error.message||'Could not update order.'});}
  });
- app.post('/api/owner/marketplace/gift',(req,res)=>{
+ app.post('/api/owner/marketplace/gift',async(req,res)=>{
    if(!req.session?.authenticated)return res.status(401).json({error:'Not authenticated.'});
    const config=loadConfig();if(!isConfiguredOwner(req.session.user?.id,config))return res.status(403).json({error:'Owner access only.'});
    try{
      const targetGuildId=String(req.body?.targetGuildId||'').trim(),recipientId=String(req.body?.recipientId||'').trim();
-     if(!client.guilds.cache.has(targetGuildId))return res.status(400).json({error:'Choose a server that SPIDEY BOT is currently in.'});
-     const guild=client.guilds.cache.get(targetGuildId);if(!guild.members.cache.has(recipientId))return res.status(400).json({error:'That Discord user is not currently a member of the selected server.'});
-     const member=guild.members.cache.get(recipientId);
+     const guild=client.guilds.cache.get(targetGuildId);if(!guild)return res.status(400).json({error:'Choose a server that SPIDEY BOT is currently in.'});
+     let member;try{member=await guild.members.fetch(recipientId);}catch{return res.status(400).json({error:'That Discord user is not currently a member of the selected server.'});}
      const gift=marketplaceStore.createGiftOrder(config,{productId:req.body?.productId,recipientId,targetGuildId,recipientName:member.user?.tag||member.displayName,giftedBy:req.session.user.id,giftedByName:req.session.user.global_name||req.session.user.username,details:String(req.body?.details||'').slice(0,1500),note:String(req.body?.note||'Complimentary gift from SpideyBot.').slice(0,1000)});
      saveConfig(config);return res.status(201).json({success:true,order:gift});
    }catch(error){return res.status(400).json({error:error.message||'Could not create complimentary gift.'});}
