@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const indexSource = fs.readFileSync(path.join(root, 'index.cjs'), 'utf8');
+const handlerSource = fs.readFileSync(path.join(root, 'src/features/spidey-suite/spidey-suite.handler.cjs'), 'utf8');
 const { spideyCommands } = require('../src/features/spidey-suite/spidey-suite.commands.cjs');
 
 const definitions = spideyCommands.map(command => command.toJSON());
@@ -15,7 +16,7 @@ test('the requested command map is registered without the three excluded AI subc
     'ask','premium','welcome','goodbye','reactionrole','ban','kick','timeout','warn','cases','purge',
     'automod','auditlog','rank','levels','achievements','cc','invites','invite','ticket','emoji','poll',
     'embed','remind','reminders','birthday','birthdays','alerts','giveaway','balance','pay','work','shop',
-    'play','skip','queue','stop','blackjack','slots','lottery','tictactoe','trivia','command','system'
+    'play','pause','resume','skip','queue','shuffle','loop','volume','stop','blackjack','slots','lottery','tictactoe','trivia','command','system'
   ];
   for (const name of required) assert.ok(byName.has(name), 'missing /' + name);
   assert.equal(new Set(definitions.map(command => command.name)).size, definitions.length, 'duplicate top-level command names');
@@ -28,6 +29,17 @@ test('legacy slash routing waits for the integrated command router to finish', (
   assert.ok(indexSource.includes('const pendingDispatch = spideyInteractionDispatch.get(interaction)'));
   assert.ok(indexSource.includes('if (pendingDispatch && await pendingDispatch) return;'));
   assert.ok(indexSource.includes('finishSpideyDispatch(spideyDispatchHandled || interaction.replied || interaction.deferred)'));
+});
+
+test('every registered built-in slash command has an integrated or legacy route', () => {
+  const escaped = name => name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\test('birthday slash commands are not intercepted by the legacy interaction router', () => {');
+  const missing = definitions
+    .map(command => command.name)
+    .filter(name => {
+      const route = new RegExp("(?:commandRoot|n|commandName)\\\\s*===\\\\s*['\\\"]" + escaped(name) + "['\\\"]");
+      return !route.test(handlerSource) && !route.test(indexSource);
+    });
+  assert.deepEqual(missing, [], 'commands without a handler route');
 });
 
 test('birthday slash commands are not intercepted by the legacy interaction router', () => {
