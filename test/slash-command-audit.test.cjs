@@ -23,6 +23,13 @@ test('the requested command map is registered without the three excluded AI subc
   assert.ok(!byName.has('premium-ai'));
 });
 
+test('legacy slash routing waits for the integrated command router to finish', () => {
+  assert.ok(indexSource.includes('const spideyInteractionDispatch = new WeakMap()'));
+  assert.ok(indexSource.includes('const pendingDispatch = spideyInteractionDispatch.get(interaction)'));
+  assert.ok(indexSource.includes('if (pendingDispatch && await pendingDispatch) return;'));
+  assert.ok(indexSource.includes('finishSpideyDispatch(spideyDispatchHandled || interaction.replied || interaction.deferred)'));
+});
+
 test('birthday slash commands are not intercepted by the legacy interaction router', () => {
   assert.ok(indexSource.includes('["birthday", "birthdays"].includes(interaction.commandName)'),
     'birthday commands must be left to the integrated Spidey Suite handler');
