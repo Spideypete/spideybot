@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage } = require('../services/welcome-image-renderer.cjs');
+const { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, createPinnedLookup } = require('../services/welcome-image-renderer.cjs');
 
 test('image template normalisation clamps dimensions and layer properties', () => {
   const template = normalizeTemplate({ width: 9000, height: -1, background: 'url(javascript:alert(1))', layers: [{ type: 'text', x: -40, y: 9000, width: 0, height: 9000, opacity: 5 }] });
@@ -29,6 +29,28 @@ test('renderer creates a real PNG for a template without remote assets', async (
   const png = await renderWelcomeImage(DEFAULT_TEMPLATE, member, guild, 'welcome');
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.ok(png.length > 1000);
+});
+
+
+test('pinned DNS lookup supports Node single-address and all-address callback shapes', async () => {
+  const pinned = { address: '203.0.113.10', family: 4 };
+  const lookup = createPinnedLookup(pinned);
+
+  const single = await new Promise((resolve, reject) => {
+    lookup('cdn.example.com', {}, (error, address, family) => {
+      if (error) return reject(error);
+      resolve({ address, family });
+    });
+  });
+  assert.deepEqual(single, { address: pinned.address, family: pinned.family });
+
+  const all = await new Promise((resolve, reject) => {
+    lookup('cdn.example.com', { all: true }, (error, addresses) => {
+      if (error) return reject(error);
+      resolve(addresses);
+    });
+  });
+  assert.deepEqual(all, [pinned]);
 });
 
 test('remote image loader rejects non-HTTPS and private hosts before fetching', async () => {

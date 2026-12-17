@@ -48,6 +48,17 @@ function isPrivateAddress(ip) {
   }
   return true;
 }
+function createPinnedLookup(pinned) {
+  return (_hostname, options, callback) => {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
+    if (options?.all) return callback(null, [{ address: pinned.address, family: pinned.family }]);
+    return callback(null, pinned.address, pinned.family);
+  };
+}
+
 async function fetchSafeImage(source) {
   const url = new URL(String(source || ''));
   if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
@@ -62,7 +73,11 @@ async function fetchSafeImage(source) {
     throw new Error('Image host resolves to a private or local address.');
   }
   const pinned = addresses[0];
-  const agent = new https.Agent({ lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family) });
+  // Node's lookup callback contract changes when callers request { all: true }:
+  // return an array of address records in that case, otherwise address + family.
+  // Axios/Node may request all addresses internally; always honour that shape.
+  const pinnedLookup = createPinnedLookup(pinned);
+  const agent = new https.Agent({ lookup: pinnedLookup });
   const response = await axios.get(url.toString(), {
     responseType: 'arraybuffer',
     timeout: 7000,
@@ -224,4 +239,4 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
   }
   return Buffer.from(await canvas.encode('png'));
 }
-module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, loadGuildUpload, validateImageBuffer };
+module.exports = { DEFAULT_TEMPLATE, normalizeTemplate, renderWelcomeImage, fetchSafeImage, loadGuildUpload, validateImageBuffer, createPinnedLookup };
