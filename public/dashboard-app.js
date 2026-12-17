@@ -1,5 +1,6 @@
 import { renderAutomationBuilder } from './automation-builder.js';
 import { renderSupportCenter } from './support-center.js';
+import { renderBotManager } from './bot-manager.js';
 
 // Right-side toast notifications, replacing blocking browser alert popups.
 (function installSpideyToasts(){
@@ -1409,7 +1410,8 @@ async function buildNavigation(){
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
    {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
-   {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')}
+   {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')},
+   {section:'bot-manager',label:'Bot Manager',icon:'shield-check',onClick:()=>select('bot-manager')}
  ],c);
  FEATURES.forEach(group=>{
    const visible=group[1].filter(f=>f[0]!=='premium');
@@ -1551,6 +1553,12 @@ async function select(section){
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
  if(section==='overview'){workspace.hidden=true;overview.hidden=false;renderOverview();return;}
  const id=guildId();
+ if(section==='bot-manager'){
+   if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','Choose a Discord server before opening Bot Manager.','');return;}
+   try{await renderBotManager({id,api,esc,body,overview,workspace,title,description});}
+   catch(err){console.error('[dashboard] bot manager failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Bot Manager';description.textContent='Manage server bots and member roles.';body.innerHTML=card('Bot Manager unavailable','Could not load Bot Manager.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
+   return;
+ }
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
  if(section==='support'){
    try{await renderSupportCenter({id,api,body,overview,workspace,title,description});}
