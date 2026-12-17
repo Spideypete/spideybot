@@ -9672,23 +9672,36 @@ app.post("/api/bot-manager/:guildId/give-role", async (req, res) => {
   }
 });
 
-// Get all roles in a guild
-app.get("/api/guild/:guildId/roles", (req, res) => {
-  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+// Get the current server roles for dashboard role pickers.
+app.get("/api/guild/:guildId/roles", async (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: "Not authenticated" });
 
   const guild = client.guilds.cache.get(req.params.guildId);
   if (!guild) return res.status(404).json({ error: "Guild not found" });
+  if (!req.session?.guilds?.some(g => String(g.id) === String(guild.id))) {
+    return res.status(403).json({ error: "You do not have access to this server." });
+  }
 
-  const roles = guild.roles.cache
-    .filter(role => role.name !== "@everyone")
-    .map(role => ({
-      id: role.id,
-      name: role.name,
-      color: role.hexColor
-    }))
-    .sort((a, b) => b.position - a.position);
+  try {
+    // Do not rely on the startup cache: fetch the live role collection before
+    // returning it so the moderation picker never opens with a stale/empty list.
+    await guild.roles.fetch();
+    const roles = guild.roles.cache
+      .filter(role => role.id !== guild.id && role.name !== "@everyone")
+      .map(role => ({
+        id: role.id,
+        name: role.name,
+        color: role.hexColor,
+        managed: Boolean(role.managed),
+        position: Number(role.position) || 0
+      }))
+      .sort((a, b) => b.position - a.position);
 
-  res.json({ roles });
+    return res.json({ roles });
+  } catch (error) {
+    console.error("[Dashboard] Could not load server roles:", error);
+    return res.status(502).json({ error: "Discord roles could not be loaded. Please refresh and try again." });
+  }
 });
 
 // Discord server emoji manager for the dashboard
@@ -10478,23 +10491,36 @@ app.get("/api/channels/:guildId", async (req, res) => {
   res.json({ channels });
 });
 
-// Get all roles in a guild
-app.get("/api/guild/:guildId/roles", (req, res) => {
-  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+// Get the current server roles for dashboard role pickers.
+app.get("/api/guild/:guildId/roles", async (req, res) => {
+  if (!req.session?.authenticated) return res.status(401).json({ error: "Not authenticated" });
 
   const guild = client.guilds.cache.get(req.params.guildId);
   if (!guild) return res.status(404).json({ error: "Guild not found" });
+  if (!req.session?.guilds?.some(g => String(g.id) === String(guild.id))) {
+    return res.status(403).json({ error: "You do not have access to this server." });
+  }
 
-  const roles = guild.roles.cache
-    .filter(role => role.name !== "@everyone")
-    .map(role => ({
-      id: role.id,
-      name: role.name,
-      color: role.hexColor
-    }))
-    .sort((a, b) => b.position - a.position);
+  try {
+    // Do not rely on the startup cache: fetch the live role collection before
+    // returning it so the moderation picker never opens with a stale/empty list.
+    await guild.roles.fetch();
+    const roles = guild.roles.cache
+      .filter(role => role.id !== guild.id && role.name !== "@everyone")
+      .map(role => ({
+        id: role.id,
+        name: role.name,
+        color: role.hexColor,
+        managed: Boolean(role.managed),
+        position: Number(role.position) || 0
+      }))
+      .sort((a, b) => b.position - a.position);
 
-  res.json({ roles });
+    return res.json({ roles });
+  } catch (error) {
+    console.error("[Dashboard] Could not load server roles:", error);
+    return res.status(502).json({ error: "Discord roles could not be loaded. Please refresh and try again." });
+  }
 });
 
 // Discord server emoji manager for the dashboard
