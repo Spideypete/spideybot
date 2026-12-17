@@ -1656,4 +1656,5 @@ async function handlePayPalReturn(){
   alert('We could not finish activating this purchase: '+(error.message||String(error))+'. Your payment will not grant a plan until PayPal verification succeeds.');
  }
 }
+window.spideyDashboardSelect=select;
 buildNavigation().then(async()=>{await select('overview');await handlePayPalReturn();});
