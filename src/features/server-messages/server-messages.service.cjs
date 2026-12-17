@@ -70,7 +70,16 @@ class ServerMessagesService {
       ...(guildConfig["server-messages"] || {}),
       ...(guildConfig.serverMessages || {})
     }
-    return { ...defaults, ...stored }
+    // The Dynamic Image Builder has existed in both the legacy guild-level
+    // config and the newer serverMessages config. Read both so the join
+    // event always sees the saved template regardless of which UI saved it.
+    const imageTemplates = {
+      ...(guildConfig.welcomeImageTemplate ? { welcomeImageTemplate: guildConfig.welcomeImageTemplate } : {}),
+      ...(guildConfig.goodbyeImageTemplate ? { goodbyeImageTemplate: guildConfig.goodbyeImageTemplate } : {}),
+      ...(guildConfig["server-messages"]?.welcomeImageTemplate ? { welcomeImageTemplate: guildConfig["server-messages"].welcomeImageTemplate } : {}),
+      ...(guildConfig["server-messages"]?.goodbyeImageTemplate ? { goodbyeImageTemplate: guildConfig["server-messages"].goodbyeImageTemplate } : {})
+    }
+    return { ...defaults, ...imageTemplates, ...stored }
   }
 
   async setConfig(guildId, config) {
