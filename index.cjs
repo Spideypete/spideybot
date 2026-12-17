@@ -9516,8 +9516,13 @@ app.get("/api/bot-manager/:guildId/bots", async (req, res) => {
     const access = await getDashboardGuildAccess(req, guild);
     if (!access.ok) return res.status(access.status).json({ error: access.error });
     if (!access.member.permissions.has(PermissionFlagsBits.KickMembers)) return res.status(403).json({ error: "You need Kick Members permission to manage bots." });
-    await guild.members.fetch().catch(() => {});
-    const bots = guild.members.cache.filter(member => member.user.bot && member.id !== client.user.id)
+    let fetchedMembers;
+    try { fetchedMembers = await guild.members.fetch(); }
+    catch (fetchError) {
+      console.error("[Bot Manager] full member fetch failed:", fetchError);
+      return res.status(503).json({ error: "Discord could not provide the full member list. Confirm Server Members Intent is enabled in the Discord Developer Portal and SpideyBot can access server members, then refresh." });
+    }
+    const bots = fetchedMembers.filter(member => member.user.bot && member.id !== client.user.id)
       .map(member => ({ id: member.id, username: member.user.username, displayName: member.displayName, avatar: member.user.displayAvatarURL({ extension: "png", size: 64 }) }))
       .sort((a,b) => a.displayName.localeCompare(b.displayName));
     return res.json({ bots });
