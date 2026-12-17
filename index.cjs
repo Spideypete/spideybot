@@ -45,6 +45,7 @@ const helmet = require('helmet');
 const session = require("express-session");
 const { createSqliteSessionStore } = require("./services/sqlite-session-store.cjs");
 const { createSupportTicketStore } = require("./services/support-tickets.cjs");
+const marketplaceStore = require("./services/marketplace.cjs");
 const axios = require("axios");
 const {
   RateLimiter,
@@ -7071,6 +7072,78 @@ app.post('/api/paypal/capture-bundle-order', async (req, res) => {
     res.status(notConfigured ? 503 : 500).json({ error: notConfigured ? error.message : (error.response?.data?.message || 'Could not verify the Pro bundle payment. No server plans were changed.') });
   }
 });
+
+
+ // ============== SPIDEYBOT MARKETPLACE ==============
+ app.get('/api/marketplace/catalog',(req,res)=>{
+   if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord to use the marketplace.'});
+   res.json({products:marketplaceStore.PRODUCTS,servers:(Array.isArray(req.session.guilds)?req.session.guilds:[]).map(g=>({id:String(g.id),name:String(g.name||'Discord server')}))});
+ });
+ app.post('/api/marketplace/create-order',async(req,res)=>{
+   try{
+     if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord before purchasing.'});
+     const product=marketplaceStore.getProduct(req.body?.productId);if(!product)return res.status(400).json({error:'Choose a valid marketplace product.'});
+     const buyerId=String(req.session.user.id),targetGuildId=String(req.body?.targetGuildId||'').trim(),details=String(req.body?.details||'').trim();
+     if(!targetGuildId||!Array.isArray(req.session.guilds)||!req.session.guilds.some(g=>String(g.id)===targetGuildId))return res.status(403).json({error:'Choose a Discord server available to your account.'});
+     if(!client.guilds.cache.has(targetGuildId))return res.status(400).json({error:'Add SPIDEY BOT to the selected server before purchasing a setup package.'});
+     if(details.length>1500)return res.status(400).json({error:'Order notes must be 1,500 characters or fewer.'});
+     const amount=Number(product.price).toFixed(2),accessToken=await getPayPalAccessToken(),returnBase=getPayPalReturnBaseUrl(req);
+     const orderData={intent:'CAPTURE',purchase_units:[{reference_id:'spidey-marketplace',description:'SpideyBot Marketplace - '+product.name,custom_id:JSON.stringify({type:'marketplace',productId:product.id,buyerId,targetGuildId}),amount:{currency_code:product.currency,value:amount}}],application_context:{brand_name:'SpideyBot Marketplace',landing_page:'NO_PREFERENCE',user_action:'PAY_NOW',return_url:returnBase+'/dashboard.html?guildId='+encodeURIComponent(targetGuildId)+'&marketplaceReturn=1',cancel_url:returnBase+'/dashboard.html?guildId='+encodeURIComponent(targetGuildId)+'&marketplaceCancelled=1'}};
+     const response=await axios.post(PAYPAL_API_BASE+'/v2/checkout/orders',orderData,{headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},timeout:20000});
+     const approval=response.data.links?.find(link=>link.rel==='approve');if(!response.data.id||!approval?.href)throw new Error('PayPal did not return an approval link.');
+     const config=loadConfig(),store=marketplaceStore.ensureMarketplace(config);
+     store.marketplacePendingOrders[String(response.data.id)]={orderId:String(response.data.id),productId:product.id,buyerId,buyerName:String(req.session.user.global_name||req.session.user.username||''),targetGuildId,details,expectedAmount:amount,currency:product.currency,status:'pending',createdAt:new Date().toISOString()};
+     saveConfig(config);return res.json({orderId:String(response.data.id),approvalUrl:approval.href,amount,currency:product.currency});
+   }catch(error){const missing=error.code==='PAYPAL_NOT_CONFIGURED';console.error('[Marketplace Create Order Error]',error.response?.data||error.message);return res.status(missing?503:500).json({error:missing?error.message:(error.response?.data?.message||'Could not start marketplace checkout. Please try again.')});}
+ });
+ app.post('/api/marketplace/capture-order',async(req,res)=>{
+   try{
+     const orderId=String(req.body?.orderId||'').trim(),buyerId=String(req.session?.user?.id||'');
+     if(!req.session?.authenticated||!buyerId)return res.status(401).json({error:'Sign in with the purchasing Discord account to complete checkout.'});
+     if(!orderId)return res.status(400).json({error:'Missing PayPal order ID.'});
+     const config=loadConfig(),store=marketplaceStore.ensureMarketplace(config),pending=store.marketplacePendingOrders[orderId];
+     if(!pending||pending.buyerId!==buyerId)return res.status(403).json({error:'This marketplace order does not belong to your Discord account.'});
+     const existing=store.marketplaceOrders.find(order=>order.orderId===orderId);if(existing)return res.json({success:true,order:existing,alreadyProcessed:true});
+     if(pending.status!=='pending')return res.status(409).json({error:'This marketplace order is not available for capture.'});
+     const accessToken=await getPayPalAccessToken(),orderUrl=PAYPAL_API_BASE+'/v2/checkout/orders/'+encodeURIComponent(orderId),headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
+     let order=(await axios.get(orderUrl,{headers,timeout:20000})).data;if(order.status==='APPROVED')order=(await axios.post(orderUrl+'/capture',{}, {headers,timeout:20000})).data;
+     const unit=order.purchase_units?.[0],capture=unit?.payments?.captures?.[0];
+     if(order.status!=='COMPLETED'||capture?.status!=='COMPLETED')return res.status(402).json({error:'PayPal has not confirmed a completed payment. No order was placed.'});
+     if(String(unit?.reference_id||'')!=='spidey-marketplace'||String(capture?.amount?.currency_code||'')!==pending.currency||Number(capture?.amount?.value)!==Number(pending.expectedAmount))return res.status(400).json({error:'Captured payment did not match the saved order.'});
+     let custom;try{custom=JSON.parse(unit.custom_id||'{}');}catch{return res.status(400).json({error:'PayPal marketplace metadata was invalid.'});}
+     if(custom.type!=='marketplace'||String(custom.productId)!==pending.productId||String(custom.buyerId)!==buyerId||String(custom.targetGuildId)!==pending.targetGuildId)return res.status(400).json({error:'PayPal order metadata did not match the saved purchase.'});
+     const completed=marketplaceStore.completeOrder(config,orderId,{amount:capture.amount.value,currency:capture.amount.currency_code,captureId:capture.id,paidAt:new Date().toISOString()});saveConfig(config);
+     return res.json({success:true,order:completed.order,alreadyProcessed:completed.alreadyProcessed});
+   }catch(error){const missing=error.code==='PAYPAL_NOT_CONFIGURED';console.error('[Marketplace Capture Error]',error.response?.data||error.message);return res.status(missing?503:500).json({error:missing?error.message:(error.response?.data?.message||error.message||'Could not verify marketplace payment.')});}
+ });
+ app.get('/api/marketplace/orders',(req,res)=>{
+   if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in to view your orders.'});
+   const config=loadConfig(),orders=marketplaceStore.listBuyerOrders(config,req.session.user.id).map(o=>({orderId:o.orderId,productName:o.productName,targetGuildId:o.targetGuildId,amount:o.amount,currency:o.currency,paidAt:o.paidAt,fulfillmentStatus:o.fulfillmentStatus,fulfillmentNote:o.fulfillmentNote,orderType:o.orderType,paymentStatus:o.paymentStatus,recipientId:o.recipientId}));
+   return res.json({orders});
+ });
+ app.get('/api/owner/marketplace/orders',(req,res)=>{
+   if(!req.session?.authenticated)return res.status(401).json({error:'Not authenticated.'});
+   const config=loadConfig();if(!isConfiguredOwner(req.session.user?.id,config))return res.status(403).json({error:'Owner access only.'});
+   return res.json({orders:marketplaceStore.listOrders(config)});
+ });
+ app.patch('/api/owner/marketplace/orders/:orderId',(req,res)=>{
+   if(!req.session?.authenticated)return res.status(401).json({error:'Not authenticated.'});
+   const config=loadConfig();if(!isConfiguredOwner(req.session.user?.id,config))return res.status(403).json({error:'Owner access only.'});
+   try{const order=marketplaceStore.updateFulfillment(config,req.params.orderId,String(req.body?.status||''),String(req.body?.note||''));if(!order)return res.status(404).json({error:'Marketplace order not found.'});saveConfig(config);return res.json({success:true,order});}
+   catch(error){return res.status(400).json({error:error.message||'Could not update order.'});}
+ });
+ app.post('/api/owner/marketplace/gift',(req,res)=>{
+   if(!req.session?.authenticated)return res.status(401).json({error:'Not authenticated.'});
+   const config=loadConfig();if(!isConfiguredOwner(req.session.user?.id,config))return res.status(403).json({error:'Owner access only.'});
+   try{
+     const targetGuildId=String(req.body?.targetGuildId||'').trim(),recipientId=String(req.body?.recipientId||'').trim();
+     if(!client.guilds.cache.has(targetGuildId))return res.status(400).json({error:'Choose a server that SPIDEY BOT is currently in.'});
+     const guild=client.guilds.cache.get(targetGuildId);if(!guild.members.cache.has(recipientId))return res.status(400).json({error:'That Discord user is not currently a member of the selected server.'});
+     const member=guild.members.cache.get(recipientId);
+     const gift=marketplaceStore.createGiftOrder(config,{productId:req.body?.productId,recipientId,targetGuildId,recipientName:member.user?.tag||member.displayName,giftedBy:req.session.user.id,giftedByName:req.session.user.global_name||req.session.user.username,details:String(req.body?.details||'').slice(0,1500),note:String(req.body?.note||'Complimentary gift from SpideyBot.').slice(0,1000)});
+     saveConfig(config);return res.status(201).json({success:true,order:gift});
+   }catch(error){return res.status(400).json({error:error.message||'Could not create complimentary gift.'});}
+ });
 
 // PayPal webhooks are informational only; plan activation happens after the authenticated,
 // server-to-server order capture above. Do not grant entitlements from unverified webhook data.
