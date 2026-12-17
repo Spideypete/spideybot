@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const indexSource = fs.readFileSync(path.join(root, 'index.cjs'), 'utf8');
+const handlerSource = fs.readFileSync(path.join(root, 'src/features/spidey-suite/spidey-suite.handler.cjs'), 'utf8');
 const { spideyCommands } = require('../src/features/spidey-suite/spidey-suite.commands.cjs');
 
 const definitions = spideyCommands.map(command => command.toJSON());
@@ -15,12 +16,36 @@ test('the requested command map is registered without the three excluded AI subc
     'ask','premium','welcome','goodbye','reactionrole','ban','kick','timeout','warn','cases','purge',
     'automod','auditlog','rank','levels','achievements','cc','invites','invite','ticket','emoji','poll',
     'embed','remind','reminders','birthday','birthdays','alerts','giveaway','balance','pay','work','shop',
-    'play','skip','queue','stop','blackjack','slots','lottery','tictactoe','trivia','command','system'
+    'play','pause','resume','skip','queue','shuffle','loop','volume','stop','blackjack','slots','lottery','tictactoe','trivia','command','system'
   ];
   for (const name of required) assert.ok(byName.has(name), 'missing /' + name);
   assert.equal(new Set(definitions.map(command => command.name)).size, definitions.length, 'duplicate top-level command names');
   assert.ok(!byName.has('ai'), '/ai should not be registered while AI subcommands are excluded');
   assert.ok(!byName.has('premium-ai'));
+});
+
+test('legacy slash routing waits for the integrated command router to finish', () => {
+  assert.ok(indexSource.includes('const spideyInteractionDispatch = new WeakMap()'));
+  assert.ok(indexSource.includes('const pendingDispatch = spideyInteractionDispatch.get(interaction)'));
+  assert.ok(indexSource.includes('if (pendingDispatch && await pendingDispatch) return;'));
+  assert.ok(indexSource.includes('finishSpideyDispatch(spideyDispatchHandled || interaction.replied || interaction.deferred)'));
+});
+
+test('every registered built-in slash command has an integrated or legacy route', () => {
+  const hasRoute = (source, name) => [
+    "commandRoot==='" + name + "'", "commandRoot === '" + name + "'",
+    "n==='" + name + "'", "n === '" + name + "'",
+    "commandName==='" + name + "'", "commandName === '" + name + "'",
+    'commandName === "' + name + '"'
+  ].some(fragment => source.includes(fragment));
+  const missing = definitions.map(command => command.name).filter(name =>
+    !hasRoute(handlerSource, name) && !hasRoute(indexSource, name)
+  );
+  assert.deepEqual(missing, [], 'commands without a handler route');
+});
+test('birthday slash commands are not intercepted by the legacy interaction router', () => {
+  assert.ok(indexSource.includes('["birthday", "birthdays"].includes(interaction.commandName)'),
+    'birthday commands must be left to the integrated Spidey Suite handler');
 });
 
 test('/ask remains available as a separate existing command', () => {

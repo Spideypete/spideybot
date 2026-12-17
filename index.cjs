@@ -1402,7 +1402,16 @@ client.on('interactionCreate', async interaction => {
 // Unified command bridge: slash commands and prefix commands share the integrated command handler.
 const handledAskInteractions = new WeakSet();
 const handledSpideyInteractions = new WeakSet();
+// The legacy interaction listener must wait until the integrated router decides
+// whether it owns a slash command. EventEmitter does not await async listeners.
+const spideyInteractionDispatch = new WeakMap();
 client.on('interactionCreate', async interaction => {
+  const isSpideySlash = interaction.isChatInputCommand?.() && interaction.commandName !== 'ask';
+  let finishSpideyDispatch;
+  let spideyDispatchHandled = false;
+  if (isSpideySlash) {
+    spideyInteractionDispatch.set(interaction, new Promise(resolve => { finishSpideyDispatch = resolve; }));
+  }
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'ask') {
       // A Discord interaction must be acknowledged only once. Guard this event
@@ -1575,11 +1584,13 @@ client.on('interactionCreate', async interaction => {
       // Dispatch custom slash commands first, then the integrated SPIDEY suite.
       // Mark handled interactions so the legacy router cannot execute them twice.
       if (await customSlashRuntime.handleCustomSlashCommand(interaction)) {
+        spideyDispatchHandled = true;
         handledSpideyInteractions.add(interaction);
         return;
       }
       const handled = await handleSpideyInteraction(interaction, { client, player });
       if (handled) {
+        spideyDispatchHandled = true;
         handledSpideyInteractions.add(interaction);
         return;
       }
@@ -1599,6 +1610,10 @@ client.on('interactionCreate', async interaction => {
       await interaction.editReply('The AI request could not be completed. Please try /ask again in a moment.').catch(replyError => {
         console.error('[Gemini AI] Failed to send /ask fallback response:', replyError?.message || replyError);
       });
+    }
+  } finally {
+    if (finishSpideyDispatch) {
+      finishSpideyDispatch(spideyDispatchHandled || interaction.replied || interaction.deferred);
     }
   }
 });
@@ -3730,9 +3745,17 @@ client.on("interactionCreate", async (interaction) => {
   // /ask is owned by the dedicated AI assistant handler. Do not let this legacy
   // monolith process it or send a competing generic failure response.
   if (interaction.isChatInputCommand() && interaction.commandName === "ask") return;
+  // Birthday commands are owned by the integrated Spidey Suite handler above.
+  // Keep the legacy monolith from racing it and replying "Unknown slash command!".
+  if (interaction.isChatInputCommand() && ["birthday", "birthdays"].includes(interaction.commandName)) return;
 
   // Slash commands handled by the unified bridge above must not be dispatched a
-  // second time here. This listener handles only legacy commands and components.
+  // second time here. Wait for its async routing decision before falling back to
+  // the legacy command handler; EventEmitter invokes listeners concurrently.
+  if (interaction.isChatInputCommand()) {
+    const pendingDispatch = spideyInteractionDispatch.get(interaction);
+    if (pendingDispatch && await pendingDispatch) return;
+  }
 
   // Handle autocomplete interactions
   if (interaction.isAutocomplete()) {
