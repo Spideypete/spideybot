@@ -62,7 +62,18 @@ async function fetchSafeImage(source) {
     throw new Error('Image host resolves to a private or local address.');
   }
   const pinned = addresses[0];
-  const agent = new https.Agent({ lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family) });
+  // Node's lookup callback contract changes when callers request { all: true }:
+  // return an array of address records in that case, otherwise address + family.
+  // Axios/Node may request all addresses internally; always honour that shape.
+  const pinnedLookup = (_hostname, options, callback) => {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
+    if (options?.all) return callback(null, [{ address: pinned.address, family: pinned.family }]);
+    return callback(null, pinned.address, pinned.family);
+  };
+  const agent = new https.Agent({ lookup: pinnedLookup });
   const response = await axios.get(url.toString(), {
     responseType: 'arraybuffer',
     timeout: 7000,
