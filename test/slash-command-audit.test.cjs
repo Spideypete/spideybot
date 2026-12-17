@@ -32,16 +32,17 @@ test('legacy slash routing waits for the integrated command router to finish', (
 });
 
 test('every registered built-in slash command has an integrated or legacy route', () => {
-  const escaped = name => name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\test('birthday slash commands are not intercepted by the legacy interaction router', () => {');
-  const missing = definitions
-    .map(command => command.name)
-    .filter(name => {
-      const route = new RegExp("(?:commandRoot|n|commandName)\\\\s*===\\\\s*['\\\"]" + escaped(name) + "['\\\"]");
-      return !route.test(handlerSource) && !route.test(indexSource);
-    });
+  const hasRoute = (source, name) => [
+    "commandRoot==='" + name + "'", "commandRoot === '" + name + "'",
+    "n==='" + name + "'", "n === '" + name + "'",
+    "commandName==='" + name + "'", "commandName === '" + name + "'",
+    'commandName === "' + name + '"'
+  ].some(fragment => source.includes(fragment));
+  const missing = definitions.map(command => command.name).filter(name =>
+    !hasRoute(handlerSource, name) && !hasRoute(indexSource, name)
+  );
   assert.deepEqual(missing, [], 'commands without a handler route');
 });
-
 test('birthday slash commands are not intercepted by the legacy interaction router', () => {
   assert.ok(indexSource.includes('["birthday", "birthdays"].includes(interaction.commandName)'),
     'birthday commands must be left to the integrated Spidey Suite handler');
