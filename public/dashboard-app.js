@@ -1319,7 +1319,7 @@ async function renderSystem(id,f,c){
  document.getElementById('inspect').onclick=()=>alert(JSON.stringify({guildId:id,enabled:c.enabled!==false,commands:Object.keys(c.commandToggles||{}).length},null,2));
  attachToggle(id,f,c);
 }
-async async function renderOverview(){
+async function renderOverview(){
  const id=guildId();
  const root=document.getElementById('pluginCatalog');
  if(!root)return;
