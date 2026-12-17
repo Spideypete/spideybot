@@ -1,6 +1,3 @@
-import { renderAutomationBuilder } from './automation-builder.js';
-import { renderSupportCenter } from './support-center.js';
-import { renderBotManager } from './bot-manager.js';
 
 // Right-side toast notifications, replacing blocking browser alert popups.
 (function installSpideyToasts(){
@@ -1560,13 +1557,15 @@ async function select(section){
  const id=guildId();
  if(section==='bot-manager'){
    if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','Choose a Discord server before opening Bot Manager.','');return;}
-   try{await renderBotManager({id,api,esc,body,overview,workspace,title,description});}
+   try{const {renderBotManager}=await import('./bot-manager.js');
+   await renderBotManager({id,api,esc,body,overview,workspace,title,description});}
    catch(err){console.error('[dashboard] bot manager failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Bot Manager';description.textContent='Manage server bots and member roles.';body.innerHTML=card('Bot Manager unavailable','Could not load Bot Manager.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
    return;
  }
  if(!id){overview.hidden=true;workspace.hidden=false;body.innerHTML=card('Server selection required','No guild ID is available. Return to server selection and choose the server again.','');return;}
  if(section==='support'){
-   try{await renderSupportCenter({id,api,body,overview,workspace,title,description});}
+   try{const {renderSupportCenter}=await import('./support-center.js');
+   await renderSupportCenter({id,api,body,overview,workspace,title,description});}
    catch(err){console.error('[dashboard] support center failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Support';description.textContent='Contact SPIDEY BOT support.';body.innerHTML=card('Support unavailable','Could not load the support center.','<div class="activity-row"><div class="activity-main"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div></div>');}
    return;
  }
@@ -1579,6 +1578,7 @@ async function select(section){
        document.getElementById('automationUpgradeBtn')?.addEventListener('click',()=>select('premium'));
        return;
      }
+     const {renderAutomationBuilder}=await import('./automation-builder.js');
      await renderAutomationBuilder({id,api,esc,card,body,overview,workspace,title,description,guildDropdownOptions});
    }catch(err){
      console.error('[dashboard] automation builder failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Automation Builder';description.textContent='Pro automation workflows';
