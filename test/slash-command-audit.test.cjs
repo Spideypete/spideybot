@@ -23,6 +23,11 @@ test('the requested command map is registered without the three excluded AI subc
   assert.ok(!byName.has('premium-ai'));
 });
 
+test('birthday slash commands are not intercepted by the legacy interaction router', () => {
+  assert.ok(indexSource.includes('["birthday", "birthdays"].includes(interaction.commandName)'),
+    'birthday commands must be left to the integrated Spidey Suite handler');
+});
+
 test('/ask remains available as a separate existing command', () => {
   const ask = byName.get('ask');
   assert.ok(ask);
