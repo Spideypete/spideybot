@@ -236,11 +236,17 @@ async function pollGuild(guildId, client) {
       const streamData = await checkPlatform(notification.platform, notification.username);
       if(streamData.error){console.warn('[SOCIAL ALERT]',notification.platform,notification.username,streamData.error);continue;}
       const status = socialNotificationsService.updateStreamStatus(guildId, notification.platform, notification.username, streamData.isLive, streamData.title);
-      if (status.wentLive && streamData.isLive) {
-        const assignedRoleIds = await syncLiveRoles(guild, status.notification, true);
+      if (streamData.isLive) {
+        // Reconcile roles on every successful live check, not only the first transition.
+        // This retries temporary Discord/API failures for every streaming provider.
+        const newlyAssignedRoleIds = await syncLiveRoles(guild, status.notification, true);
+        const previouslyAssignedRoleIds = Array.isArray(status.notification.assignedLiveRoleIds) ? status.notification.assignedLiveRoleIds : [];
+        const assignedRoleIds = [...new Set([...previouslyAssignedRoleIds, ...newlyAssignedRoleIds])];
         socialNotificationsService.setAssignedLiveRoles(guildId, notification.platform, notification.username, assignedRoleIds);
-        await sendLiveNotification(guild, status.notification, streamData);
-        results.push({ notification: status.notification.username, platform: notification.platform, wentLive: true, liveRolesAssigned: status.notification.liveRoleIds?.length || 0 });
+        if (status.wentLive) {
+          await sendLiveNotification(guild, status.notification, streamData);
+          results.push({ notification: status.notification.username, platform: notification.platform, wentLive: true, liveRolesAssigned: assignedRoleIds.length });
+        }
       } else if (status.wentOffline) {
         await syncLiveRoles(guild, status.notification, false);
         socialNotificationsService.setAssignedLiveRoles(guildId, notification.platform, notification.username, []);
