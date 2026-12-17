@@ -1403,24 +1403,29 @@ function addSidebarGroup(name,items,groupConfig){
 }
 async function buildNavigation(){
  if(!navigation)return;
- const id=guildId();let c={plugins:{}};
- if(id){try{c=await load(id);}catch(err){console.warn('[dashboard] feature config',err);}}
- navigation.innerHTML='';
- addSidebarGroup('Main',[
+ const id=guildId();
+ const render=(config={plugins:{}})=>{
+  navigation.innerHTML='';
+  addSidebarGroup('Main',[
    {section:'overview',label:'Overview',icon:'house',onClick:()=>select('overview')},
    {section:'statistics',label:'Statistics',icon:'chart-line',onClick:()=>select('statistics')},
    {section:'automation',label:'Automation Builder',badge:'PRO',icon:'gear',onClick:()=>select('automation')},
    {section:'premium',label:'Premium / Pro',icon:'crown',onClick:()=>select('premium')},
    {section:'bot-manager',label:'Bot Manager',icon:'shield-check',onClick:()=>select('bot-manager')}
- ],c);
- FEATURES.forEach(group=>{
+  ],config);
+  FEATURES.forEach(group=>{
    const visible=group[1].filter(f=>f[0]!=='premium');
-   if(!visible.length)return;
-   addSidebarGroup(group[0],visible.map(f=>({feature:f})),c);
- });
- addSidebarGroup('Support',[
-   {section:'support',label:'Support',icon:'chats-circle',onClick:()=>select('support')}
- ],c);
+   if(visible.length)addSidebarGroup(group[0],visible.map(f=>({feature:f})),config);
+  });
+  addSidebarGroup('Support',[{section:'support',label:'Support',icon:'chats-circle',onClick:()=>select('support')}],config);
+ };
+ // Render navigation immediately. A slow or unavailable guild-config request must never
+ // leave the entire dashboard sidebar empty.
+ render();
+ if(id){
+  try{const config=await load(id);render(config);}
+  catch(err){console.warn('[dashboard] feature config unavailable; keeping navigation visible',err);}
+ }
 }
 
 async function renderStatistics(id){
