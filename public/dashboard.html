@@ -323,6 +323,29 @@ document.addEventListener('click',event=>{if(!event.target.closest('.profile-wra
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){dropdown.hidden=true;profileButton?.setAttribute('aria-expanded','false');}});
 })();
 </script><script src="/welcome-image-builder.js"></script><script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script><script type="module" src="/dashboard-app.js"></script><script>
+(function dashboardBootstrapFailsafe(){
+ const nav=document.getElementById('navigation');
+ const catalog=document.getElementById('pluginCatalog');
+ const links=[['Main',['Overview','Statistics','Automation Builder','Premium / Pro','Bot Manager']],['Essentials',['Welcome & Goodbye','Reaction Roles','Moderation','AutoMod','Audit Log','Levels','Achievements']],['Server Management',['Custom Commands','Invite Tracker','Ticketing','Emojis','Polls','Embed Messages']],['Utilities',['Reminders','Birthdays']],['Social Alerts',['Twitch Alerts','YouTube Alerts','Reddit Alerts','Instagram Alerts','RSS Alerts','Kick Alerts','Podcast Alerts','TikTok Alerts','X Alerts']],['Support',['Support']]];
+ if(nav&&!nav.children.length){
+  links.forEach(([group,items])=>{
+   const heading=document.createElement('div');heading.className='nav-title';heading.textContent=group;nav.appendChild(heading);
+   const list=document.createElement('nav');list.className='nav';
+   items.forEach(label=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',()=>{
+    if(typeof window.spideyDashboardSelect==='function'){window.spideyDashboardSelect(label==='Overview'?'overview':label==='Statistics'?'statistics':label==='Automation Builder'?'automation':label==='Bot Manager'?'bot-manager':label==='Support'?'support':label==='Premium / Pro'?'premium':null);}
+    else showFailure('The dashboard application did not initialise. Please send this diagnostic message to SpideyBot support.');
+   });list.appendChild(button);});nav.appendChild(list);
+  });
+ }
+ function showFailure(message){
+  if(!catalog)return;
+  catalog.innerHTML='<div class="card panel" style="border-color:#d97757"><strong>Dashboard startup problem</strong><p style="margin-top:8px;white-space:pre-wrap">'+String(message).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))+'</p></div>';
+ }
+ window.addEventListener('error',event=>showFailure('JavaScript error: '+(event.message||'Unknown error')+(event.filename?'\\n'+event.filename+':'+event.lineno:'')));
+ window.addEventListener('unhandledrejection',event=>showFailure('Dashboard startup request failed: '+String(event.reason?.stack||event.reason||'Unknown rejection')));
+ setTimeout(()=>{if(nav&&!nav.children.length)showFailure('The dashboard application did not create its navigation.');},1800);
+})();
+</script><script>
 (function applyLogoWordmarkEverywhere(){
   if (window.__spideyLogoWordmarkInstalled) return;
   window.__spideyLogoWordmarkInstalled = true;
