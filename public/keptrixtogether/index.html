@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Together helps families and trusted circles stay connected with consent-based location sharing, check-ins and safety tools.">
+  <title>Together — Stay close, stay safe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="./" aria-label="Together home"><span class="brand-mark">t<span>·</span></span><span>Together</span></a>
+      <div class="workspace-label">YOUR SPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-item" data-view="circle"><span class="nav-icon">◎</span>My circle</button>
+        <button class="nav-item" data-view="map"><span class="nav-icon">⌖</span>Live map</button>
+        <button class="nav-item" data-view="places"><span class="nav-icon">◇</span>Safe places</button>
+        <button class="nav-item" data-view="checkins"><span class="nav-icon">✓</span>Check-ins</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card"><span class="privacy-icon">✳</span><div><strong>Your privacy matters</strong><p>Sharing is always visible and in your control.</p></div></div>
+        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings & privacy</button>
+        <div class="profile-row"><div class="avatar avatar-user">Y</div><div><strong>Your account</strong><small>Demo workspace</small></div><span class="online-dot"></span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="breadcrumb">Your space <span>/</span> <strong id="crumb">Overview</strong></div>
+        <div class="top-actions"><span class="secure-label"><span>●</span> Private circle</span><button class="icon-button" aria-label="Notifications">♧</button><div class="avatar avatar-user">Y</div></div>
+      </header>
+
+      <section class="content">
+        <div class="welcome-row">
+          <div><div class="eyebrow">SUNDAY, DECEMBER 20</div><h1 id="pageTitle">Good afternoon<span class="wave">.</span></h1><p class="subheading">A little peace of mind goes a long way.</p></div>
+          <button class="primary-button" id="inviteButton"><span>＋</span> Invite to your circle</button>
+        </div>
+
+        <div class="demo-banner"><span class="demo-dot"></span><div><strong>Preview mode</strong><span> These are sample members and locations. Live sharing is not active yet.</span></div><button id="learnMore">How it works ↗</button></div>
+
+        <div class="section-heading"><div><h2>Your circle</h2><p>People you choose to stay connected with.</p></div><button class="text-button" data-view-link="circle">View circle <span>→</span></button></div>
+        <div class="member-grid" id="memberGrid">
+          <article class="member-card"><div class="member-top"><div class="avatar avatar-purple">A</div><span class="status-pill at-home"><i></i> At home</span></div><h3>Alex Morgan <span class="you-tag">YOU</span></h3><p class="member-meta">Your account · Sharing off</p><div class="member-foot"><span>Location hidden</span><span class="muted">—</span></div></article>
+          <article class="member-card"><div class="member-top"><div class="avatar avatar-blue">J</div><span class="status-pill at-school"><i></i> At school</span></div><h3>Jamie Morgan</h3><p class="member-meta">Family member · Demo only</p><div class="member-foot"><span>Last updated</span><strong>12 min ago</strong></div></article>
+          <article class="member-card"><div class="member-top"><div class="avatar avatar-rose">S</div><span class="status-pill moving"><i></i> On the move</span></div><h3>Sam Morgan</h3><p class="member-meta">Family member · Demo only</p><div class="member-foot"><span>Last updated</span><strong>Just now</strong></div></article>
+          <button class="add-member-card" id="addMember"><span>＋</span><strong>Add someone</strong><small>Invite a person you trust</small></button>
+        </div>
+
+        <div class="dashboard-grid">
+          <section class="panel map-panel"><div class="panel-heading"><div><h2>Circle map</h2><p>See shared places in one calm view.</p></div><button class="panel-link" data-view-link="map">Open map ↗</button></div>
+            <div class="map-preview"><div class="map-grid"></div><div class="road road-one"></div><div class="road road-two"></div><div class="park"></div><div class="map-label label-park">KARURA GREEN</div><div class="map-label label-road">KIAMBU ROAD</div><div class="map-pin pin-one"><span>J</span></div><div class="map-pin pin-two"><span>S</span></div><div class="map-pin pin-home"><span>⌂</span></div><div class="map-legend"><span><i class="legend-blue"></i> Jamie</span><span><i class="legend-rose"></i> Sam</span><span><i class="legend-green"></i> Safe place</span></div><div class="map-overlay">Sample map preview · No live positions</div></div>
+          </section>
+          <section class="panel checkin-panel"><div class="panel-heading"><div><h2>Quick check-in</h2><p>Let your circle know you're okay.</p></div><span class="check-icon">✓</span></div><div class="checkin-illustration"><div class="check-ring"><span>✓</span></div></div><h3>All good on your side?</h3><p class="check-copy">Send a quick update to the people in your circle.</p><button class="secondary-button" id="checkinButton">I'm safe <span>→</span></button><small class="demo-caption">Demo interaction only</small></section>
+        </div>
+
+        <div class="section-heading lower-heading"><div><h2>Safety at a glance</h2><p>Helpful tools for everyday peace of mind.</p></div></div>
+        <div class="safety-grid">
+          <button class="safety-card" data-view-link="places"><span class="safety-icon lilac">⌂</span><span><strong>Safe places</strong><small>Set home, school and work zones</small></span><b>→</b></button>
+          <button class="safety-card" data-view-link="checkins"><span class="safety-icon mint">✓</span><span><strong>Check-in reminders</strong><small>Simple arrival and wellbeing updates</small></span><b>→</b></button>
+          <button class="safety-card" data-view-link="settings"><span class="safety-icon peach">◉</span><span><strong>Sharing controls</strong><small>Choose who sees what and when</small></span><b>→</b></button>
+        </div>
+        <footer><span>Together</span><span>Built around trust, not tracking.</span><a href="https://spidey-bot.com/">Back to SpideyBot</a></footer>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="infoDialog"><div class="dialog-top"><span class="brand-mark small">t<span>·</span></span><button class="icon-button" id="closeDialog" aria-label="Close">×</button></div><h2 id="dialogTitle">Stay connected, your way.</h2><p id="dialogText">Together is designed around clear consent. Every adult chooses whether to share their location, can see when sharing is active, and can stop sharing at any time. Guardians manage child accounts with appropriate safeguards.</p><button class="primary-button full" id="dialogOkay">Got it</button></dialog>
+  <script src="./app.js"></script>
+</body>
+</html>
