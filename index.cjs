@@ -6490,50 +6490,64 @@ app.get('/api/owner/community-updates/destinations', async (req, res) => {
   const destinations = [];
   for (const guild of client.guilds.cache.values()) {
     if (!guild.features?.includes('COMMUNITY')) continue;
+    // Refresh the channel cache before reporting destinations so newly configured
+    // Community Updates channels and permission changes are reflected immediately.
+    await guild.channels.fetch().catch(() => null);
     const channelId = guild.publicUpdatesChannelId;
-    if (!channelId) {
-      destinations.push({ guildId: guild.id, guildName: guild.name, channelId: null, channelName: null, ready: false, reason: 'No Community Updates channel is configured.' });
-      continue;
-    }
-    const channel = await guild.channels.fetch(channelId).catch(() => null);
+    const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
     const me = guild.members.me;
-    const canSend = !!channel?.isTextBased?.() && !!me && channel.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel) && channel.permissionsFor(me)?.has(PermissionFlagsBits.SendMessages);
+    const permissions = channel?.permissionsFor?.(me);
+    const canSend = !!channel?.isTextBased?.() && !!me &&
+      !!permissions?.has(PermissionFlagsBits.ViewChannel) &&
+      !!permissions?.has(PermissionFlagsBits.SendMessages);
     destinations.push({
-      guildId: guild.id, guildName: guild.name, channelId,
-      channelName: channel?.name || 'Unknown channel',
-      ready: canSend,
-      reason: !channel ? 'Configured channel is unavailable.' : !canSend ? 'SpideyBot needs View Channel and Send Messages permissions.' : null
+      guildId: guild.id, guildName: guild.name, channelId: channelId || null,
+      channelName: channel?.name || null, ready: canSend,
+      reason: !channelId ? 'No Community Updates channel is configured.' :
+        !channel ? 'Configured channel is unavailable.' :
+        !canSend ? 'SpideyBot needs View Channel and Send Messages permissions.' : null
     });
   }
-  return res.json({ destinations, generatedAt: new Date().toISOString() });
+  return res.set('Cache-Control', 'no-store').json({ destinations, generatedAt: new Date().toISOString() });
 });
 app.post('/api/owner/community-updates/send', async (req, res) => {
   if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
   if (!isOwnerConsoleRequest(req)) return res.status(403).json({ error: 'Owner access only.' });
   const title = String(req.body?.title || '').trim();
   const message = String(req.body?.message || '').trim();
+  const requestedIds = req.body?.guildIds;
+  if (!Array.isArray(requestedIds) || !requestedIds.length || requestedIds.length > 500 ||
+      requestedIds.some(id => typeof id !== 'string' || !/^[0-9]{15,22}$/.test(id)) ||
+      new Set(requestedIds).size !== requestedIds.length) {
+    return res.status(400).json({ error: 'Select at least one valid Community server.' });
+  }
   if (!title || title.length > 256) return res.status(400).json({ error: 'Enter a title between 1 and 256 characters.' });
   if (!message || message.length > 4000) return res.status(400).json({ error: 'Enter a message between 1 and 4,000 characters.' });
-  const destinations = [];
-  for (const guild of client.guilds.cache.values()) {
-    if (!guild.features?.includes('COMMUNITY')) continue;
+  const selected = new Set(requestedIds);
+  const results = [];
+  for (const guildId of selected) {
+    const guild = client.guilds.cache.get(guildId);
+    if (!guild || !guild.features?.includes('COMMUNITY')) {
+      results.push({ guildId, guildName: guild?.name || 'Unknown server', success: false, reason: 'Server is unavailable or is not Community-enabled.' });
+      continue;
+    }
     const channelId = guild.publicUpdatesChannelId;
     const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
     const me = guild.members.me;
     const permissions = channel?.permissionsFor?.(me);
     if (!channelId || !channel?.isTextBased?.() || !permissions?.has(PermissionFlagsBits.ViewChannel) || !permissions?.has(PermissionFlagsBits.SendMessages)) {
-      destinations.push({ guildId: guild.id, guildName: guild.name, success: false, reason: !channelId ? 'No Community Updates channel configured.' : !channel ? 'Configured channel unavailable.' : 'Missing View Channel or Send Messages permission.' });
+      results.push({ guildId, guildName: guild.name, success: false, reason: !channelId ? 'No Community Updates channel configured.' : !channel ? 'Configured channel unavailable.' : 'Missing View Channel or Send Messages permission.' });
       continue;
     }
     try {
       const embed = new EmbedBuilder().setColor(0x286f78).setTitle(title).setDescription(message).setFooter({ text: 'SPIDEY BOT · Community Update' }).setTimestamp();
       await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
-      destinations.push({ guildId: guild.id, guildName: guild.name, channelName: channel.name, success: true });
+      results.push({ guildId, guildName: guild.name, channelName: channel.name, success: true });
     } catch (error) {
-      destinations.push({ guildId: guild.id, guildName: guild.name, success: false, reason: error.message || 'Discord rejected the message.' });
+      results.push({ guildId, guildName: guild.name, success: false, reason: error.message || 'Discord rejected the message.' });
     }
   }
-  return res.json({ success: true, sent: destinations.filter(item => item.success).length, failed: destinations.filter(item => !item.success).length, results: destinations });
+  return res.json({ success: true, sent: results.filter(item => item.success).length, failed: results.filter(item => !item.success).length, results });
 });
 
 app.post('/api/owner/force-refresh', async (req, res) => {
