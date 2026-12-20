@@ -1,4 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE SCHEMA IF NOT EXISTS together;
 CREATE TABLE IF NOT EXISTS together.accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,14 +31,14 @@ CREATE TABLE IF NOT EXISTS together.location_updates (
   id bigserial PRIMARY KEY,
   member_id uuid NOT NULL REFERENCES together.circle_members(id) ON DELETE CASCADE,
   circle_id uuid NOT NULL REFERENCES together.circles(id) ON DELETE CASCADE,
-  point geography(Point,4326) NOT NULL,
+  latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
   accuracy_m double precision NOT NULL CHECK (accuracy_m > 0),
   source text NOT NULL CHECK (source IN ('gps','wifi','cellular','fused')),
   captured_at timestamptz NOT NULL,
   received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS together_location_member_time ON together.location_updates(member_id, captured_at DESC);
-CREATE INDEX IF NOT EXISTS together_location_point_gix ON together.location_updates USING gist(point);
 CREATE TABLE IF NOT EXISTS together.audit_events (
   id bigserial PRIMARY KEY,
   actor_uid text NOT NULL,
