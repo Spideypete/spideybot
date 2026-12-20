@@ -37,7 +37,11 @@ async function apiRequest(path, user, body) {
   if (!response.ok) throw new Error(data.error || "Could not connect to your Together account.");
   return data;
 }
-async function syncAccount(user) {\n  await apiRequest("/v1/me", user);\n  if (user.displayName && user.displayName.trim()) await apiRequest("/v1/me", user, { displayName: user.displayName.trim() });\n}\nfunction showSignedIn(user) {
+async function syncAccount(user) {
+  await apiRequest("/v1/me", user);
+  if (user.displayName && user.displayName.trim()) await apiRequest("/v1/me", user, { displayName: user.displayName.trim() });
+}
+function showSignedIn(user) {
   $("authForm").classList.add("hidden");
   $("signinTab").parentElement.classList.add("hidden");
   $("forgotButton").classList.add("hidden");
