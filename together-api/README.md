@@ -4,7 +4,7 @@ Independent Node.js API service. It is deliberately separate from SpideyBot's Di
 
 ## Runtime configuration
 
-- `DATABASE_URL`: dedicated PostgreSQL connection string. Enable PostGIS on this database before applying `schema.sql`.
+- `DATABASE_URL`: dedicated PostgreSQL connection string. Apply `schema.sql` to the dedicated PostgreSQL database.
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: Firebase Admin service-account JSON, stored as a Railway secret.
 - `ALLOWED_ORIGINS`: comma-separated browser origins, initially `https://spidey-bot.com`.
 - `PGSSL`: set to `disable` only for a trusted local database.
