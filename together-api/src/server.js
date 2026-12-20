@@ -34,6 +34,19 @@ try {
   console.error("[together] Firebase configuration is invalid:", error.message);
 }
 
+app.get("/public-config", (_req, res) => {
+  try {
+    const firebase = process.env.FIREBASE_WEB_CONFIG ? JSON.parse(process.env.FIREBASE_WEB_CONFIG) : null;
+    if (!firebase || !firebase.apiKey || !firebase.authDomain || !firebase.projectId) {
+      return res.status(503).json({ error: "Together sign-in is not configured yet." });
+    }
+    res.set("Cache-Control", "public, max-age=300");
+    res.json({ firebase });
+  } catch {
+    res.status(503).json({ error: "Together sign-in configuration is invalid." });
+  }
+});
+
 app.get("/health", async (_req, res) => {
   let database = "not_configured";
   if (pool) {
@@ -58,6 +71,7 @@ async function requireUser(req, res, next) {
     const match = header.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ error: "Sign-in required." });
     req.user = await admin.auth().verifyIdToken(match[1], true);
+    if (!req.user.email_verified) return res.status(403).json({ error: "Please verify your email address before using Together." });
     next();
   } catch {
     return res.status(401).json({ error: "Your session is invalid or has expired." });
@@ -70,6 +84,22 @@ app.get("/v1/me", async (req, res, next) => {
     const result = await pool.query(
       "INSERT INTO together.accounts(firebase_uid, email) VALUES($1,$2) ON CONFLICT(firebase_uid) DO UPDATE SET email=EXCLUDED.email, updated_at=now() RETURNING id, display_name, created_at",
       [req.user.uid, req.user.email || null]
+    );
+    res.json({ account: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/v1/me", async (req, res, next) => {
+  const parsed = z.object({ displayName: z.string().trim().min(1).max(60) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Enter a name between 1 and 60 characters." });
+  try {
+    const result = await pool.query(
+      `INSERT INTO together.accounts(firebase_uid, email, display_name)
+       VALUES($1,$2,$3)
+       ON CONFLICT(firebase_uid) DO UPDATE
+       SET email=EXCLUDED.email, display_name=EXCLUDED.display_name, updated_at=now()
+       RETURNING id, display_name, created_at`,
+      [req.user.uid, req.user.email || null, parsed.data.displayName]
     );
     res.json({ account: result.rows[0] });
   } catch (error) { next(error); }
