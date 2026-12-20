@@ -82,10 +82,11 @@ form.addEventListener("submit", async event => {
       if (!displayName) throw new Error("Please enter your name.");
       if (password.length < 8) throw new Error("Use a password with at least 8 characters.");
       const credential = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(credential.user, { displayName });
       await sendEmailVerification(credential.user);
-      say("Account created. Check your email and verify your address, then return here to sign in.", true);
       await signOut(auth);
       setMode("signin");
+      say("Account created. Check your email and verify your address, then return here to sign in.", true);
     } else {
       const credential = await signInWithEmailAndPassword(auth, email, password);
       if (!credential.user.emailVerified) {
