@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 private val Navy = Color(0xFF0B1020)
 private val Panel = Color(0xFF151F35)
@@ -89,7 +90,7 @@ class MainActivity : ComponentActivity() {
                                                 } else {
                                                     user.getIdToken(true).addOnSuccessListener { token ->
                                                         lifecycleScope.launch {
-                                                            val result = withContext(Dispatchers.IO) { syncAccount(token.token.orEmpty()) }
+                                                            val result = withContext(Dispatchers.IO) { syncAccount(token.token.orEmpty(), user.displayName.orEmpty()) }
                                                             message = result
                                                             if (result == "Account connected.") signedInEmail = user.email
                                                             busy = false
@@ -120,7 +121,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun syncAccount(token: String): String {
+    private fun syncAccount(token: String, displayName: String): String {
         val base = BuildConfig.TOGETHER_API_BASE.trimEnd('/')
         if (base.isBlank()) return "Account created, but Together API is not configured yet."
         return try {
@@ -132,7 +133,22 @@ class MainActivity : ComponentActivity() {
             }
             val code = connection.responseCode
             connection.disconnect()
-            if (code in 200..299) "Account connected." else "Sign-in succeeded, but account setup is pending (API $code)."
+            if (code !in 200..299) return "Sign-in succeeded, but account setup is pending (API $code)."
+            if (displayName.isNotBlank()) {
+                val profile = (URL(base + "/v1/me").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "PATCH"
+                    doOutput = true
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                profile.outputStream.use { it.write(JSONObject().put("displayName", displayName).toString().toByteArray(Charsets.UTF_8)) }
+                val profileCode = profile.responseCode
+                profile.disconnect()
+                if (profileCode !in 200..299) return "Account connected, but profile setup is pending."
+            }
+            "Account connected."
         } catch (_: Exception) { "Sign-in succeeded, but the Together API could not be reached." }
     }
 }
