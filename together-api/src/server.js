@@ -135,8 +135,8 @@ app.post("/v1/location/update", async (req, res, next) => {
     );
     if (!member.rowCount) return res.status(403).json({ error: "Location sharing is not enabled for this account and circle." });
     await pool.query(
-      `INSERT INTO together.location_updates(member_id, circle_id, point, accuracy_m, source, captured_at)
-       VALUES($1,$2,ST_SetSRID(ST_MakePoint($3,$4),4326)::geography,$5,$6,$7)`,
+      `INSERT INTO together.location_updates(member_id, circle_id, latitude, longitude, accuracy_m, source, captured_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7)`,
       [member.rows[0].id, v.circleId, v.longitude, v.latitude, v.accuracyMeters, v.source, v.capturedAt]
     );
     res.status(202).json({ accepted: true });
@@ -147,8 +147,7 @@ app.get("/v1/circles/:circleId/locations", async (req, res, next) => {
   if (!z.string().uuid().safeParse(req.params.circleId).success) return res.status(400).json({ error: "Invalid circle." });
   try {
     const result = await pool.query(
-      `SELECT a.display_name, ST_Y(l.point::geometry) AS latitude,
-        ST_X(l.point::geometry) AS longitude, l.accuracy_m AS "accuracyMeters",
+      `SELECT a.display_name, l.latitude, l.longitude, l.accuracy_m AS "accuracyMeters",
         l.source, l.captured_at AS "capturedAt"
        FROM together.location_updates l
        JOIN together.circle_members m ON m.id=l.member_id AND m.circle_id=l.circle_id AND m.status='active'
@@ -157,9 +156,6 @@ app.get("/v1/circles/:circleId/locations", async (req, res, next) => {
        JOIN together.circle_members vm ON vm.account_id=viewer.id AND vm.circle_id=l.circle_id AND vm.status='active'
        JOIN together.sharing_preferences p ON p.member_id=m.id AND p.location_enabled=true
        WHERE l.circle_id=$1 AND l.captured_at > now() - interval '24 hours'
-       AND (m.account_id=viewer.id OR EXISTS(
-         SELECT 1 FROM together.sharing_preferences vp WHERE vp.member_id=vm.id AND vp.location_enabled=true
-       ))
        ORDER BY l.captured_at DESC`,
       [req.params.circleId, req.user.uid]
     );
