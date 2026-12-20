@@ -105,6 +105,22 @@ app.patch("/v1/me", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.post("/v1/me/profile", async (req, res, next) => {
+  const parsed = z.object({ displayName: z.string().trim().min(1).max(60) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Enter a name between 1 and 60 characters." });
+  try {
+    const result = await pool.query(
+      `INSERT INTO together.accounts(firebase_uid, email, display_name)
+       VALUES($1,$2,$3)
+       ON CONFLICT(firebase_uid) DO UPDATE
+       SET email=EXCLUDED.email, display_name=EXCLUDED.display_name, updated_at=now()
+       RETURNING id, display_name, created_at`,
+      [req.user.uid, req.user.email || null, parsed.data.displayName]
+    );
+    res.json({ account: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 app.get("/v1/circles", async (req, res, next) => {
   try {
     const result = await pool.query(
