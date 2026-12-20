@@ -136,8 +136,8 @@ class MainActivity : ComponentActivity() {
             connection.disconnect()
             if (code !in 200..299) return "Sign-in succeeded, but account setup is pending (API $code)."
             if (displayName.isNotBlank()) {
-                val profile = (URL(base + "/v1/me").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "PATCH"
+                val profile = (URL(base + "/v1/me/profile").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
                     doOutput = true
                     connectTimeout = 10000
                     readTimeout = 10000
