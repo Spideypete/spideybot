@@ -17,7 +17,7 @@ function initialize(client, configPath) {
   startFreePlanPromotion(client, configPath)
 }
 
-const PROMOTION_INTERVAL_MS = 6 * 60 * 60 * 1000
+const PROMOTION_INTERVAL_MS = 12 * 60 * 60 * 1000
 const PROMOTION_CHECK_INTERVAL_MS = 60 * 1000
 const SPIDEY_DISCORD_INVITE = 'https://discord.gg/UjvnkjStH'
 const FREE_PLAN_PROMOTION = [
@@ -41,7 +41,7 @@ const FREE_PLAN_PROMOTION = [
   '💎 Want to enjoy SPIDEY BOT without these promotional messages? Upgrade this server to **Premium or Pro** for an ad-free experience.',
   '',
   '**SPIDEY BOT — Your server, smarter.** 🕷️'
-].join('\\n')
+].join('\n')
 
 function startFreePlanPromotion(client, configPath) {
   if (global.__spideyFreePlanPromotionTimer) return
@@ -121,7 +121,7 @@ function startFreePlanPromotion(client, configPath) {
         }
         latestConfig.guilds[guild.id] = latestGuildConfig
         service._save(latestConfig)
-        console.info('[FreePlanPromotion] Sent six-hour Free-plan community promotion in guild:', guild.id)
+        console.info('[FreePlanPromotion] Sent 12-hour Free-plan community promotion in guild:', guild.id)
       } catch (error) {
         console.error('[FreePlanPromotion] Failed for guild', guild.id, error.message)
       }
