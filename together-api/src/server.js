@@ -167,7 +167,7 @@ app.post("/v1/location/update", async (req, res, next) => {
     await pool.query(
       `INSERT INTO together.location_updates(member_id, circle_id, latitude, longitude, accuracy_m, source, captured_at)
        VALUES($1,$2,$3,$4,$5,$6,$7)`,
-      [member.rows[0].id, v.circleId, v.longitude, v.latitude, v.accuracyMeters, v.source, v.capturedAt]
+      [member.rows[0].id, v.circleId, v.latitude, v.longitude, v.accuracyMeters, v.source, v.capturedAt]
     );
     res.status(202).json({ accepted: true });
   } catch (error) { next(error); }
