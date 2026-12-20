@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 const apiBase = (window.TOGETHER_API_BASE || "").replace(/\/$/, "");
 const $ = (id) => document.getElementById(id);
@@ -37,7 +37,7 @@ async function apiRequest(path, user, body) {
   if (!response.ok) throw new Error(data.error || "Could not connect to your Together account.");
   return data;
 }
-function showSignedIn(user) {
+async function syncAccount(user) {\n  await apiRequest("/v1/me", user);\n  if (user.displayName && user.displayName.trim()) await apiRequest("/v1/me", user, { displayName: user.displayName.trim() });\n}\nfunction showSignedIn(user) {
   $("authForm").classList.add("hidden");
   $("signinTab").parentElement.classList.add("hidden");
   $("forgotButton").classList.add("hidden");
@@ -117,7 +117,7 @@ $("forgotButton").addEventListener("click", async () => {
 $("continueButton").addEventListener("click", async () => {
   if (!currentUser || !currentUser.emailVerified) return say("Verify your email before continuing.");
   try {
-    await apiRequest("/v1/me", currentUser);
+    await syncAccount(currentUser);
     window.location.href = "./";
   } catch (error) { say(error.message); }
 });
