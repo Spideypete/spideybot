@@ -26,11 +26,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  <button type="button" class="owner-tab" data-owner-tab="marketplace">Marketplace <span id="marketplaceNewBadge"></span></button>
 </nav>
 <section id="communityUpdatesView" hidden>
- <div class="panel"><div class="panel-head"><div><h2>Publish a SpideyBot update</h2><p>Send an announcement to the configured Community Updates channel in every Community-enabled server.</p></div><button class="btn" type="button" id="refreshDestinationsBtn">Refresh destinations</button></div>
- <div class="panel-body"><div id="destinationSummary" class="pagination-note">Load Community server destinations.</div><div id="destinationList" class="activity" style="margin:12px 0"></div>
+ <div class="panel"><div class="panel-head"><div><h2>Publish a SpideyBot update</h2><p>Choose the Community-enabled servers that should receive this update.</p></div><button class="btn" type="button" id="refreshDestinationsBtn">Refresh destinations</button></div>
+ <div class="panel-body"><div id="destinationSummary" class="pagination-note">Load Community server destinations.</div><div class="top-actions" style="margin:10px 0;gap:8px"><button type="button" class="btn" id="selectAllDestinationsBtn">Select all ready</button><button type="button" class="btn" id="clearDestinationSelectionBtn">Clear selection</button></div><div id="destinationList" class="activity" style="margin:12px 0"></div>
  <label for="communityUpdateTitle" class="server-meta">Announcement title</label><input id="communityUpdateTitle" class="search" maxlength="256" placeholder="SpideyBot update">
  <label for="communityUpdateMessage" class="server-meta" style="display:block;margin-top:12px">Message</label><textarea id="communityUpdateMessage" class="search" maxlength="4000" rows="7" style="width:100%;resize:vertical" placeholder="Write your update…"></textarea>
- <div class="top-actions" style="margin-top:14px"><button type="button" class="btn primary" id="sendCommunityUpdateBtn">Send to all eligible Community servers</button></div><div id="communityUpdateStatus" class="status" role="status"></div><div id="communityUpdateResults" class="activity"></div></div></div>
+ <div class="top-actions" style="margin-top:14px"><button type="button" class="btn primary" id="sendCommunityUpdateBtn">Send to selected servers</button></div><div id="communityUpdateStatus" class="status" role="status"></div><div id="communityUpdateResults" class="activity"></div></div></div>
 </section>
 <section id="marketplaceOrdersView" hidden>
  <div class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Gift a Marketplace item</h2><p>Give a product to a member for free. Gifts are recorded separately from paid purchases.</p></div></div>
@@ -252,24 +252,45 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    document.querySelectorAll('[data-owner-tab]').forEach(button=>button.classList.toggle('active',button.dataset.ownerTab===tab));
    if(tab==='support') loadSupportTickets();
  }
+ const selectedCommunityGuildIds=new Set();
+ function updateCommunitySelectionUI(){
+   const count=selectedCommunityGuildIds.size;
+   $('destinationSummary').dataset.selected=String(count);
+   const button=$('sendCommunityUpdateBtn');
+   if(button){button.disabled=count===0;button.textContent=count?'Send to '+count+' selected server'+(count===1?'':'s'):'Send to selected servers';}
+ }
  async function loadCommunityDestinations(){
-   try{const data=await api('/api/owner/community-updates/destinations'),items=data.destinations||[],ready=items.filter(x=>x.ready).length;
-     $('destinationSummary').textContent=items.length+' Community server(s) · '+ready+' ready · '+(items.length-ready)+' need attention.';
-     $('destinationList').innerHTML=items.length?items.map(x=>'<div class="activity-row"><strong>'+escapeHtml(x.guildName)+'</strong><small>'+(x.channelName?'#'+escapeHtml(x.channelName):'No destination')+' · '+(x.ready?'Ready':escapeHtml(x.reason||'Unavailable'))+'</small></div>').join(''):'<div class="empty">No Community-enabled servers found.</div>';
-   }catch(error){$('destinationSummary').textContent=error.message||'Could not load destinations.';}
+   const refresh=$('refreshDestinationsBtn');
+   if(refresh){refresh.disabled=true;refresh.textContent='Refreshing…';}
+   $('destinationSummary').textContent='Refreshing Community server destinations…';
+   try{
+     const data=await api('/api/owner/community-updates/destinations?refresh='+Date.now()),
+       items=data.destinations||[],ready=items.filter(x=>x.ready);
+     const readyIds=new Set(ready.map(x=>x.guildId));
+     for(const id of [...selectedCommunityGuildIds]) if(!readyIds.has(id)) selectedCommunityGuildIds.delete(id);
+     $('destinationSummary').textContent=items.length+' Community server(s) · '+ready.length+' ready · '+(items.length-ready.length)+' need attention · '+selectedCommunityGuildIds.size+' selected.';
+     $('destinationList').innerHTML=items.length?items.map(x=>'<label class="activity-row" style="display:flex;align-items:center;gap:12px;cursor:'+(x.ready?'pointer':'not-allowed')+'"><input type="checkbox" class="community-destination-check" data-guild-id="'+escapeHtml(x.guildId)+'" '+(selectedCommunityGuildIds.has(x.guildId)?'checked ':'')+(!x.ready?'disabled ':'')+'style="width:18px;height:18px;flex:0 0 auto"><span style="display:flex;flex-direction:column;gap:4px"><strong>'+escapeHtml(x.guildName)+'</strong><small>'+(x.channelName?'#'+escapeHtml(x.channelName):'No destination')+' · '+(x.ready?'Ready':escapeHtml(x.reason||'Unavailable'))+'</small></span></label>').join(''):'<div class="empty">No Community-enabled servers found.</div>';
+     $('destinationList').querySelectorAll('.community-destination-check').forEach(input=>input.addEventListener('change',()=>{if(input.checked)selectedCommunityGuildIds.add(input.dataset.guildId);else selectedCommunityGuildIds.delete(input.dataset.guildId);updateCommunitySelectionUI();const n=selectedCommunityGuildIds.size;$('destinationSummary').textContent=items.length+' Community server(s) · '+ready.length+' ready · '+(items.length-ready.length)+' need attention · '+n+' selected.';}));
+     updateCommunitySelectionUI();
+   }catch(error){$('destinationSummary').textContent=error.message||'Could not load destinations. Try refreshing again.';}
+   finally{if(refresh){refresh.disabled=false;refresh.textContent='Refresh destinations';}}
  }
  async function sendCommunityUpdate(){
-   const title=$('communityUpdateTitle').value.trim(),message=$('communityUpdateMessage').value.trim(),button=$('sendCommunityUpdateBtn');
+   const title=$('communityUpdateTitle').value.trim(),message=$('communityUpdateMessage').value.trim(),button=$('sendCommunityUpdateBtn'),guildIds=[...selectedCommunityGuildIds];
    if(!title||!message){setStatus('communityUpdateStatus','Enter both a title and a message.','error');return;}
-   if(!confirm('Send this update to all eligible Community servers?'))return;
+   if(!guildIds.length){setStatus('communityUpdateStatus','Select at least one ready server.','error');return;}
+   if(!confirm('Send this update to '+guildIds.length+' selected server(s) only?'))return;
    button.disabled=true;button.textContent='Sending…';
-   try{const data=await api('/api/owner/community-updates/send',{method:'POST',body:JSON.stringify({title,message})});
-     setStatus('communityUpdateStatus','Delivered to '+data.sent+' server(s); '+data.failed+' failed.','success');
+   try{const data=await api('/api/owner/community-updates/send',{method:'POST',body:JSON.stringify({title,message,guildIds})});
+     setStatus('communityUpdateStatus','Delivered to '+data.sent+' selected server(s); '+data.failed+' failed.','success');
      $('communityUpdateResults').innerHTML=(data.results||[]).map(x=>'<div class="activity-row"><strong>'+escapeHtml(x.guildName)+'</strong><small>'+(x.success?'Sent to #'+escapeHtml(x.channelName):'Not sent: '+escapeHtml(x.reason||'Unknown error'))+'</small></div>').join('');
      await loadCommunityDestinations();
    }catch(error){setStatus('communityUpdateStatus',error.message||'Could not send update.','error');}
-   finally{button.disabled=false;button.textContent='Send to all eligible Community servers';}
+   finally{updateCommunitySelectionUI();}
  }
+ $('selectAllDestinationsBtn').addEventListener('click',()=>{document.querySelectorAll('.community-destination-check:not(:disabled)').forEach(input=>{input.checked=true;selectedCommunityGuildIds.add(input.dataset.guildId);});updateCommunitySelectionUI();loadCommunityDestinationsSummary();});
+ $('clearDestinationSelectionBtn').addEventListener('click',()=>{selectedCommunityGuildIds.clear();document.querySelectorAll('.community-destination-check').forEach(input=>{input.checked=false;});updateCommunitySelectionUI();loadCommunityDestinationsSummary();});
+ function loadCommunityDestinationsSummary(){const checks=[...document.querySelectorAll('.community-destination-check')];const ready=checks.length;const total=document.querySelectorAll('.community-destination-check:disabled').length+ready;$('destinationSummary').textContent=total+' Community server(s) · '+ready+' ready · '+(total-ready)+' need attention · '+selectedCommunityGuildIds.size+' selected.';}
  async function loadMarketplaceGiftOptions(){
    try{
      const data=await api('/api/marketplace/catalog');
