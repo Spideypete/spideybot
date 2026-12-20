@@ -6517,7 +6517,7 @@ app.post('/api/owner/community-updates/send', async (req, res) => {
   const message = String(req.body?.message || '').trim();
   const requestedIds = req.body?.guildIds;
   if (!Array.isArray(requestedIds) || !requestedIds.length || requestedIds.length > 500 ||
-      requestedIds.some(id => typeof id !== 'string' || !/^\\d{15,22}$/.test(id)) ||
+      requestedIds.some(id => typeof id !== 'string' || !/^[0-9]{15,22}$/.test(id)) ||
       new Set(requestedIds).size !== requestedIds.length) {
     return res.status(400).json({ error: 'Select at least one valid Community server.' });
   }
