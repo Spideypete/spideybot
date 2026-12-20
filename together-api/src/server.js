@@ -37,7 +37,7 @@ try {
 app.get("/public-config", (_req, res) => {
   try {
     const firebase = process.env.FIREBASE_WEB_CONFIG ? JSON.parse(process.env.FIREBASE_WEB_CONFIG) : null;
-    if (!firebase || !firebase.apiKey || !firebase.authDomain || !firebase.projectId) {
+    if (!firebase || !firebase.apiKey || !firebase.authDomain || !firebase.projectId || !firebase.appId) {
       return res.status(503).json({ error: "Together sign-in is not configured yet." });
     }
     res.set("Cache-Control", "public, max-age=300");
