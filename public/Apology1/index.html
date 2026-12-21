@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#160d2c">
+<meta name="description" content="A personal apology letter.">
+<meta name="robots" content="noindex, nofollow">
+<title>A Letter for Honey Bear</title>
+<style>
+:root{color-scheme:dark;--purple:#a77bd6;--deep:#160d2c;--blue:#087e91;--ink:#f8f2ff;--muted:#cbbdd9}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 12%,#392052 0,transparent 42%),radial-gradient(ellipse at 88% 85%,#064653 0,transparent 43%),linear-gradient(145deg,#10091f,#101d2c 58%,#081a24);color:var(--ink);font-family:Georgia,'Palatino Linotype',serif}
+.ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.heart{position:absolute;bottom:-50px;opacity:0;animation:float 17s linear infinite;filter:drop-shadow(0 0 10px currentColor)}
+.heart.p{color:#c09ae8}.heart.b{color:#42b6c2}
+@keyframes float{0%{transform:translateY(0) rotate(-10deg);opacity:0}12%{opacity:.45}85%{opacity:.3}100%{transform:translateY(-115vh) rotate(18deg);opacity:0}}
+main{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:32px 16px}
+.shell{width:min(760px,100%)}
+.cover{text-align:center;margin:auto;width:min(520px,100%);padding:48px 28px 44px;border:1px solid #a77bd655;border-radius:25px;background:linear-gradient(145deg,#26163fe8,#102d3be8);box-shadow:0 25px 90px #0008,inset 0 1px #ffffff18;backdrop-filter:blur(12px)}
+.seal{width:72px;height:72px;margin:0 auto 22px;display:grid;place-items:center;border-radius:50%;font-size:31px;background:linear-gradient(145deg,#68449a,#075c6a);box-shadow:0 0 35px #9168c855}
+.eyebrow{font:600 10px/1.5 system-ui,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:#c7addf;margin-bottom:15px}
+h1{font-size:clamp(32px,7vw,47px);font-weight:normal;line-height:1.1;margin:0 0 13px}
+.cover p{color:var(--muted);font-size:16px;line-height:1.7;margin:0 auto 27px;max-width:350px}
+button{border:0;border-radius:999px;padding:14px 27px;color:#fff;font:600 12px system-ui,sans-serif;letter-spacing:.09em;background:linear-gradient(100deg,#7952ad,#087e91);box-shadow:0 10px 30px #08081688;cursor:pointer;transition:transform .2s,filter .2s}
+button:hover{transform:translateY(-2px);filter:brightness(1.12)}
+button:focus-visible{outline:2px solid white;outline-offset:4px}
+.letter{display:none;width:min(700px,100%);margin:auto;border:1px solid #a77bd655;border-radius:22px;background:linear-gradient(155deg,#211538f5,#102b38f5);box-shadow:0 25px 90px #0009;overflow:hidden;animation:reveal .7s ease both}
+.letter.show{display:block}
+@keyframes reveal{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.letter-head{padding:27px 30px 22px;border-bottom:1px solid #ffffff18;background:linear-gradient(90deg,#69449a33,#087e9133);text-align:center}
+.letter-head span{font:600 10px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#cbb4e5}
+.letter-head h2{font-size:clamp(25px,5vw,34px);font-weight:normal;margin:13px 0 0}
+.letter-body{padding:30px clamp(21px,5vw,42px) 38px;font-size:16px;line-height:1.9;color:#f0e9f8}
+.letter-body p{margin:0 0 19px}
+.letter-body p:last-child{margin-bottom:0}
+.back{text-align:center;padding:0 0 24px}
+.back button{background:transparent;border:1px solid #ffffff35;box-shadow:none;color:#d9cbe9;padding:10px 20px}
+@media(max-width:520px){main{padding:20px 12px}.cover{padding:39px 22px}.letter-head{padding:22px 18px 18px}.letter-body{padding:23px 21px 29px;font-size:15px;line-height:1.85}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="ambient" id="ambient" aria-hidden="true"></div>
+<main>
+<div class="shell">
+<section class="cover" id="cover">
+<div class="seal">💜</div>
+<div class="eyebrow">A letter from the heart</div>
+<h1>For Honey Bear</h1>
+<p>There are things I need to say, and I want you to hear them in my own words.</p>
+<button id="openLetter" type="button">OPEN LETTER&nbsp; ✉</button>
+</section>
+<article class="letter" id="letter" aria-label="Apology letter">
+<header class="letter-head">
+<span>A personal letter</span>
+<h2>I'm Sorry, Honey Bear</h2>
+</header>
+<section class="letter-body">
+<p>Dear Honey bear,</p>
+<p>I want you to understand why I did this. Not because I expect you to forgive me, and definitely not because I want to make what I did seem okay.</p>
+<p>A year ago, when I met you, I was in Kenya. And for reasons that even I have struggled to understand, I told you I was in Ireland.</p>
+<p>I think a part of it came from how I feel about my own life here. I've never really been happy in Kenya. I hate being here, I hate feeling stuck here, and I've always wanted something different for myself. Ireland represented a life I wanted to have, a place I wanted to be, and perhaps a version of myself I wished I could be.</p>
+<p>Then I met you.</p>
+<p>You made me happy. Really happy. And I think I became scared that if you knew the truth, if you knew I was actually in Kenya, something would change. Maybe you'd see me differently. Maybe you'd lose interest. Maybe you'd leave.</p>
+<p>I don't know if I convinced myself that I was protecting what we had or if I was just too scared to face the truth.</p>
+<p>When the time came for me to come to you, there were visa issues, and suddenly the reality I'd been avoiding was impossible to ignore.</p>
+<p>And instead of being honest, I kept hiding.</p>
+<p>I think that's the part I regret most. Every time I had an opportunity to tell you, I didn't. The longer it went on, the harder it became. I was scared of losing you because of a truth I should have told you from the beginning.</p>
+<p>I want you to know that my feelings for you weren't fake. The happiness you brought me wasn't fake. But the person I allowed you to believe I was wasn't completely honest, and you didn't deserve that.</p>
+<p>I think I wanted you to be happy so badly that I became selfish. I wanted to keep the happiness you gave me, and I was more concerned about losing it than about giving you the truth.</p>
+<p>I am not saying any of this to excuse myself. I know I took away your ability to know the real situation and decide for yourself.</p>
+<p>I don't expect one message to fix a year of dishonesty. I just want you to understand what was going on in my head, even if it doesn't make what I did any easier to accept.</p>
+<p>I'm sorry. You deserved the truth from me, especially after all this time.</p>
+</section>
+<div class="back"><button id="backToCover" type="button">CLOSE LETTER</button></div>
+</article>
+</div>
+</main>
+<script>
+const cover=document.getElementById('cover');
+const letter=document.getElementById('letter');
+document.getElementById('openLetter').addEventListener('click',()=>{cover.hidden=true;letter.classList.add('show');window.scrollTo({top:0,behavior:'smooth'});});
+document.getElementById('backToCover').addEventListener('click',()=>{letter.classList.remove('show');cover.hidden=false;window.scrollTo({top:0,behavior:'smooth'});});
+const ambient=document.getElementById('ambient');
+for(let i=0;i<12;i++){const heart=document.createElement('span');heart.className='heart '+(i%2?'p':'b');heart.textContent='♥';heart.style.left=(5+i*8)%100+'%';heart.style.animationDelay=(i*1.35)+'s';heart.style.animationDuration=(14+(i%4)*2)+'s';heart.style.fontSize=(12+(i%4)*6)+'px';ambient.appendChild(heart);}
+</script>
+</body>
+</html>
