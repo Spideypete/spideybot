@@ -6488,27 +6488,35 @@ app.get('/api/owner/community-updates/destinations', async (req, res) => {
   if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
   if (!isOwnerConsoleRequest(req)) return res.status(403).json({ error: 'Owner access only.' });
   const destinations = [];
+  // Ask Discord for the bot's current guild list on every refresh instead of
+  // relying only on the gateway cache, which can lag behind newly joined servers.
+  await client.guilds.fetch().catch(error => {
+    console.warn('[Community Updates] Could not refresh Discord guild list:', error.message);
+  });
   for (const guild of client.guilds.cache.values()) {
-    if (!guild.features?.includes('COMMUNITY')) continue;
-    // Refresh the channel cache before reporting destinations so newly configured
-    // Community Updates channels and permission changes are reflected immediately.
-    await guild.channels.fetch().catch(() => null);
-    const channelId = guild.publicUpdatesChannelId;
+    const isCommunity = guild.features?.includes('COMMUNITY') === true;
+    if (isCommunity) await guild.channels.fetch().catch(() => null);
+    const channelId = isCommunity ? guild.publicUpdatesChannelId : null;
     const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
     const me = guild.members.me;
     const permissions = channel?.permissionsFor?.(me);
-    const canSend = !!channel?.isTextBased?.() && !!me &&
+    const canSend = isCommunity && !!channel?.isTextBased?.() && !!me &&
       !!permissions?.has(PermissionFlagsBits.ViewChannel) &&
       !!permissions?.has(PermissionFlagsBits.SendMessages);
     destinations.push({
       guildId: guild.id, guildName: guild.name, channelId: channelId || null,
       channelName: channel?.name || null, ready: canSend,
-      reason: !channelId ? 'No Community Updates channel is configured.' :
+      reason: !isCommunity ? 'This server is not Community-enabled in Discord.' :
+        !channelId ? 'No Community Updates channel is configured.' :
         !channel ? 'Configured channel is unavailable.' :
         !canSend ? 'SpideyBot needs View Channel and Send Messages permissions.' : null
     });
   }
-  return res.set('Cache-Control', 'no-store').json({ destinations, generatedAt: new Date().toISOString() });
+  destinations.sort((a, b) => a.guildName.localeCompare(b.guildName));
+  return res.set('Cache-Control', 'no-store').json({
+    destinations, totalBotServers: client.guilds.cache.size,
+    generatedAt: new Date().toISOString()
+  });
 });
 app.post('/api/owner/community-updates/send', async (req, res) => {
   if (!req.session?.authenticated) return res.status(401).json({ error: 'Not authenticated' });
