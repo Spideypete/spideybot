@@ -26,7 +26,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  <button type="button" class="owner-tab" data-owner-tab="marketplace">Marketplace <span id="marketplaceNewBadge"></span></button>
 </nav>
 <section id="communityUpdatesView" hidden>
- <div class="panel"><div class="panel-head"><div><h2>Publish a SpideyBot update</h2><p>Choose the Community-enabled servers that should receive this update.</p></div><button class="btn" type="button" id="refreshDestinationsBtn">Refresh destinations</button></div>
+ <div class="panel"><div class="panel-head"><div><h2>Publish a SpideyBot update</h2><p>Choose which servers should receive this update. Only Community-enabled servers with a working Updates channel can be selected.</p></div><button class="btn" type="button" id="refreshDestinationsBtn">Refresh destinations</button></div>
  <div class="panel-body"><div id="destinationSummary" class="pagination-note">Load Community server destinations.</div><div class="top-actions" style="margin:10px 0;gap:8px"><button type="button" class="btn" id="selectAllDestinationsBtn">Select all ready</button><button type="button" class="btn" id="clearDestinationSelectionBtn">Clear selection</button></div><div id="destinationList" class="activity" style="margin:12px 0"></div>
  <label for="communityUpdateTitle" class="server-meta">Announcement title</label><input id="communityUpdateTitle" class="search" maxlength="256" placeholder="SpideyBot update">
  <label for="communityUpdateMessage" class="server-meta" style="display:block;margin-top:12px">Message</label><textarea id="communityUpdateMessage" class="search" maxlength="4000" rows="7" style="width:100%;resize:vertical" placeholder="Write your update…"></textarea>
@@ -262,15 +262,15 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  async function loadCommunityDestinations(){
    const refresh=$('refreshDestinationsBtn');
    if(refresh){refresh.disabled=true;refresh.textContent='Refreshing…';}
-   $('destinationSummary').textContent='Refreshing Community server destinations…';
+   $('destinationSummary').textContent='Refreshing Discord server list and destinations…';
    try{
      const data=await api('/api/owner/community-updates/destinations?refresh='+Date.now()),
        items=data.destinations||[],ready=items.filter(x=>x.ready);
      const readyIds=new Set(ready.map(x=>x.guildId));
      for(const id of [...selectedCommunityGuildIds]) if(!readyIds.has(id)) selectedCommunityGuildIds.delete(id);
-     $('destinationSummary').textContent=items.length+' Community server(s) · '+ready.length+' ready · '+(items.length-ready.length)+' need attention · '+selectedCommunityGuildIds.size+' selected.';
-     $('destinationList').innerHTML=items.length?items.map(x=>'<label class="activity-row" style="display:flex;align-items:center;gap:12px;cursor:'+(x.ready?'pointer':'not-allowed')+'"><input type="checkbox" class="community-destination-check" data-guild-id="'+escapeHtml(x.guildId)+'" '+(selectedCommunityGuildIds.has(x.guildId)?'checked ':'')+(!x.ready?'disabled ':'')+'style="width:18px;height:18px;flex:0 0 auto"><span style="display:flex;flex-direction:column;gap:4px"><strong>'+escapeHtml(x.guildName)+'</strong><small>'+(x.channelName?'#'+escapeHtml(x.channelName):'No destination')+' · '+(x.ready?'Ready':escapeHtml(x.reason||'Unavailable'))+'</small></span></label>').join(''):'<div class="empty">No Community-enabled servers found.</div>';
-     $('destinationList').querySelectorAll('.community-destination-check').forEach(input=>input.addEventListener('change',()=>{if(input.checked)selectedCommunityGuildIds.add(input.dataset.guildId);else selectedCommunityGuildIds.delete(input.dataset.guildId);updateCommunitySelectionUI();const n=selectedCommunityGuildIds.size;$('destinationSummary').textContent=items.length+' Community server(s) · '+ready.length+' ready · '+(items.length-ready.length)+' need attention · '+n+' selected.';}));
+     $('destinationSummary').textContent=items.length+' server(s) SpideyBot is in · '+ready.length+' ready for updates · '+(items.length-ready.length)+' not ready · '+selectedCommunityGuildIds.size+' selected.';
+     $('destinationList').innerHTML=items.length?items.map(x=>'<label class="activity-row" style="display:flex;align-items:center;gap:12px;cursor:'+(x.ready?'pointer':'not-allowed')+'"><input type="checkbox" class="community-destination-check" data-guild-id="'+escapeHtml(x.guildId)+'" '+(selectedCommunityGuildIds.has(x.guildId)?'checked ':'')+(!x.ready?'disabled ':'')+'style="width:18px;height:18px;flex:0 0 auto"><span style="display:flex;flex-direction:column;gap:4px"><strong>'+escapeHtml(x.guildName)+'</strong><small>'+(x.channelName?'#'+escapeHtml(x.channelName):'No destination')+' · '+(x.ready?'Ready':escapeHtml(x.reason||'Unavailable'))+'</small></span></label>').join(''):'<div class="empty">No servers found. Refresh again after inviting SpideyBot.</div>';
+     $('destinationList').querySelectorAll('.community-destination-check').forEach(input=>input.addEventListener('change',()=>{if(input.checked)selectedCommunityGuildIds.add(input.dataset.guildId);else selectedCommunityGuildIds.delete(input.dataset.guildId);updateCommunitySelectionUI();const n=selectedCommunityGuildIds.size;$('destinationSummary').textContent=items.length+' server(s) SpideyBot is in · '+ready.length+' ready for updates · '+(items.length-ready.length)+' not ready · '+n+' selected.';}));
      updateCommunitySelectionUI();
    }catch(error){$('destinationSummary').textContent=error.message||'Could not load destinations. Try refreshing again.';}
    finally{if(refresh){refresh.disabled=false;refresh.textContent='Refresh destinations';}}
@@ -290,7 +290,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
  }
  $('selectAllDestinationsBtn').addEventListener('click',()=>{document.querySelectorAll('.community-destination-check:not(:disabled)').forEach(input=>{input.checked=true;selectedCommunityGuildIds.add(input.dataset.guildId);});updateCommunitySelectionUI();loadCommunityDestinationsSummary();});
  $('clearDestinationSelectionBtn').addEventListener('click',()=>{selectedCommunityGuildIds.clear();document.querySelectorAll('.community-destination-check').forEach(input=>{input.checked=false;});updateCommunitySelectionUI();loadCommunityDestinationsSummary();});
- function loadCommunityDestinationsSummary(){const checks=[...document.querySelectorAll('.community-destination-check')];const ready=checks.length;const total=document.querySelectorAll('.community-destination-check:disabled').length+ready;$('destinationSummary').textContent=total+' Community server(s) · '+ready+' ready · '+(total-ready)+' need attention · '+selectedCommunityGuildIds.size+' selected.';}
+ function loadCommunityDestinationsSummary(){const checks=[...document.querySelectorAll('.community-destination-check')];const ready=document.querySelectorAll('.community-destination-check:not(:disabled)').length;const total=checks.length;$('destinationSummary').textContent=total+' server(s) SpideyBot is in · '+ready+' ready for updates · '+(total-ready)+' not ready · '+selectedCommunityGuildIds.size+' selected.';}
  async function loadMarketplaceGiftOptions(){
    try{
      const data=await api('/api/marketplace/catalog');
