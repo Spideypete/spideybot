@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const statisticsCategory = require("./statistics-category.cjs");
 
 const filePath = process.env.SPIDEY_STAT_CHANNELS_FILE ||
   (fs.existsSync("/data") ? "/data/spidey-stat-channels.json" : path.join(__dirname, "..", "data", "spidey-stat-channels.json"));
@@ -78,6 +79,7 @@ async function refreshGuild(client, guildId) {
   if (!guild) return;
   const counters = list(guild.id);
   if (!counters.length) return;
+  await statisticsCategory.ensure(guild);
   // Fetch Discord's approximate presence count without requesting privileged
   // member/presence intents or downloading every member in the guild.
   try {
@@ -108,6 +110,7 @@ async function refreshGuild(client, guildId) {
         console.info("[stat-channels] Cleaned up unavailable counter configuration for channel", counter.channelId, "in guild", guild.id, ". Recreate it in the dashboard if needed.");
         continue;
       }
+      await statisticsCategory.syncChannel(guild, channel);
       const value = metricValue(guild, counter);
       if (value === null) continue;
       const prefix = counter.label || ({
