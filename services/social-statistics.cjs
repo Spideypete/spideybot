@@ -115,17 +115,13 @@ async function twitch(profile) {
   // Twitch follower totals require a broadcaster/moderator user token with moderator:read:followers.
   // App tokens continue to serve public live status and viewer counters.
   if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID) {
-    if (String(process.env.TWITCH_USER_ID) === String(user.id)) {
-      try {
-        const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", {
-          headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.TWITCH_USER_ACCESS_TOKEN }
-        });
-        metrics.followers = Number(followerData.total || 0);
-      } catch (error) {
-        metrics.followersUnavailable = "Twitch follower access needs a valid broadcaster-authorised user token with moderator:read:followers.";
-      }
-    } else {
-      metrics.followersUnavailable = "The configured Twitch user token belongs to a different account. The broadcaster or one of their moderators must authorise follower access.";
+    try {
+      const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", {
+        headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.TWITCH_USER_ACCESS_TOKEN }
+      });
+      metrics.followers = Number(followerData.total || 0);
+    } catch (error) {
+      metrics.followersUnavailable = "Twitch rejected follower access. The configured user token must include moderator:read:followers and belong to this channel's broadcaster or a moderator.";
     }
   } else {
     metrics.followersUnavailable = "Connect the broadcaster's Twitch account (or an authorised moderator account) with moderator:read:followers to retrieve followers.";
