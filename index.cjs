@@ -9534,10 +9534,14 @@ app.get("/api/dashboard/social-statistics", (req, res) => {
   const guild=client.guilds.cache.get(guildId);
   const rawProfiles=socialStatistics.list(guildId);
   if(rawProfiles.some(profile=>profile.channelId)) {
-    await statisticsCategory.ensure(guild);
-    for(const profile of rawProfiles) {
-      const channel=profile.channelId?guild.channels.cache.get(profile.channelId)||await guild.channels.fetch(profile.channelId).catch(()=>null):null;
-      if(channel) await statisticsCategory.syncChannel(guild,channel);
+    try {
+      await statisticsCategory.ensure(guild);
+      for(const profile of rawProfiles) {
+        const channel=profile.channelId?guild.channels.cache.get(profile.channelId)||await guild.channels.fetch(profile.channelId).catch(()=>null):null;
+        if(channel) await statisticsCategory.syncChannel(guild,channel);
+      }
+    } catch(error) {
+      return res.status(403).json({error:error.message||"Could not prepare the Statistics category. Check SPIDEY BOT's Manage Channels and Manage Roles permissions."});
     }
   }
   const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId).map(profile=>({...profile,channelName:guild?.channels.cache.get(profile.channelId)?.name||null}));
@@ -10474,10 +10478,14 @@ app.get("/api/dashboard/stat-channel-counters", async (req, res) => {
   const limit = tier === "pro" ? 20 : tier === "premium" ? 10 : 5;
   const savedCounters = serverStatChannels.list(guildId);
   if (savedCounters.length) {
-    const setup = await statisticsCategory.ensure(guild);
-    for (const item of savedCounters) {
-      const channel = guild.channels.cache.get(item.channelId) || await guild.channels.fetch(item.channelId).catch(() => null);
-      if (channel) await statisticsCategory.syncChannel(guild, channel);
+    try {
+      await statisticsCategory.ensure(guild);
+      for (const item of savedCounters) {
+        const channel = guild.channels.cache.get(item.channelId) || await guild.channels.fetch(item.channelId).catch(() => null);
+        if (channel) await statisticsCategory.syncChannel(guild, channel);
+      }
+    } catch (error) {
+      return res.status(403).json({ error: error.message || "Could not prepare the Statistics category. Check SPIDEY BOT's Manage Channels and Manage Roles permissions." });
     }
   }
   res.json({ tier, limit, counters: savedCounters.map(item => ({
