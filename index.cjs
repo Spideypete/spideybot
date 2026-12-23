@@ -9526,7 +9526,7 @@ app.get("/auth/twitch/callback", async (req, res) => {
   }
 });
 
-app.get("/api/dashboard/social-statistics", (req, res) => {
+app.get("/api/dashboard/social-statistics", async (req, res) => {
   if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
