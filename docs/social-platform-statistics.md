@@ -12,7 +12,7 @@ Administrators select a platform, enter a creator/channel username, choose one s
 | YouTube | Subscribers, total views, video count |
 | Kick | Active subscribers, live status, live viewers |
 
-Twitch follower counters can be created like other counters. To populate the follower total, configure TWITCH_USER_ACCESS_TOKEN and TWITCH_USER_ID for a broadcaster-authorised Twitch user token with the moderator:read:followers scope. The token's user must be the broadcaster or a moderator of the tracked channel. One configured token only authorises channels where that account has the required role. App credentials continue to provide live status and live-viewer data for public channels.
+Twitch follower counters can be created like other counters. Use the **Connect Twitch** action shown on a follower counter to authorise the broadcaster or one of that channel's moderators with the moderator:read:followers scope. The encrypted authorisation is stored against that individual counter. App credentials continue to provide live status and live-viewer data for public channels.
 
 ## Railway credentials
 
