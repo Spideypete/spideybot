@@ -1552,61 +1552,26 @@ async function renderStatistics(id){
   }));
 
 
-  // Social platform statistics are fetched from each provider's official API.
-  const socialData = await api('/api/dashboard/social-statistics?guildId='+encodeURIComponent(id));
-  const platformOptions = (socialData.platforms||[]).map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('');
-  const metricLabels = { followers:'Followers / subscribers', views:'Total views', videos:'Videos', active:'Active now', live:'Live status', viewers:'Live viewers', likes:'Likes', posts:'Posts', following:'Following' };
-  const renderSocialProfiles = profiles => (profiles||[]).map(profile=>{
-    const metrics=profile.metrics||{};
-    const rows=Object.entries(metrics).filter(([key,value])=>key!=='displayName'&&key!=='url'&&key!=='followersUnavailable'&&value!==undefined&&value!==null).map(([key,value])=>{
-      const shown=typeof value==='boolean'?(value?'Live':'Offline'):typeof value==='number'?Number(value).toLocaleString():String(value);
-      return '<span class="plan-card-detail"><strong>'+esc(metricLabels[key]||key)+':</strong> '+esc(shown)+'</span>';
-    }).join('');
-    const status=profile.status==='connected'?'Connected':profile.status==='error'?'Needs attention':'Not checked yet';
-    const tone=profile.status==='connected'?'#36a779':profile.status==='error'?'#d18b45':'var(--muted)';
-    return '<article class="activity-row" style="align-items:flex-start"><div class="activity-main"><strong>'+esc(profile.metrics?.displayName||profile.handle)+' · '+esc(profile.platform.toUpperCase())+'</strong><span style="color:'+tone+'">'+esc(status)+(profile.lastChecked?' · checked '+esc(new Date(profile.lastChecked).toLocaleString()):'')+'</span><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin-top:8px">'+(rows||'<span class="muted">No verified metrics available yet.</span>')+'</div>'+(profile.error?'<p class="muted" style="margin-top:7px">'+esc(profile.error)+'</p>':'')+'</div><div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" class="select" data-refresh-social>Refresh</button><button type="button" class="select" data-remove-social="'+esc(profile.id)+'">Remove</button></div></article>';
+  // One selected social metric equals one paid social counter.
+  const socialData=await api('/api/dashboard/social-statistics?guildId='+encodeURIComponent(id));
+  const metricLabels={followers:'Followers / subscribers',views:'Total views',videos:'Videos',live:'Live status',viewers:'Live viewers'};
+  const platformOptions=(socialData.platforms||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+  const metricOptionsFor=p=>(socialData.metricOptions?.[p]||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+  const renderSocialProfiles=profiles=>(profiles||[]).map(p=>{
+   const m=p.metrics||{},v=p.metric?m[p.metric]:null,shown=typeof v==='boolean'?(v?'Live':'Offline'):typeof v==='number'?Number(v).toLocaleString():v==null?'Not available':String(v);
+   const status=p.status==='connected'?'Connected':p.status==='error'?'Needs attention':'Not checked yet',tone=p.status==='connected'?'#36a779':p.status==='error'?'#d18b45':'var(--muted)';
+   return '<article class="activity-row" style="align-items:flex-start"><div class="activity-main"><strong>'+esc(p.label||((m.displayName||p.handle)+' · '+(metricLabels[p.metric]||p.metric||p.platform)))+'</strong><span>'+esc(m.displayName||p.handle)+' · '+esc(p.platform.toUpperCase())+'</span><span style="color:'+tone+'">'+esc(status)+(p.lastChecked?' · '+esc(new Date(p.lastChecked).toLocaleString()):'')+'</span><div class="plan-card-detail"><strong>'+esc(metricLabels[p.metric]||p.metric||'Statistics')+':</strong> '+esc(shown)+'</div>'+(p.error?'<p class="muted">'+esc(p.error)+'</p>':'')+'</div><div style="display:flex;gap:7px"><button type="button" class="select" data-refresh-social>Refresh</button><button type="button" class="select" data-remove-social="'+esc(p.id)+'">Remove</button></div></article>';
   }).join('');
-  const socialPanel='<div class="card panel section statistics-essential-card" id="socialStatisticsPanel"><div class="panel-head"><div><div class="panel-title">Social platform statistics</div><div class="panel-sub">Connect Twitch, YouTube and Kick channels. Values come from official platform APIs; unavailable permissions are shown clearly.</div></div><button type="button" class="select" id="refreshAllSocial">Refresh all</button></div><div class="panel-section"><div class="stat-counter-form"><label class="field">Platform<select id="socialPlatform">'+platformOptions+'</select></label><label class="field">Account / channel<input id="socialHandle" maxlength="200" placeholder="e.g. twitch username or YouTube handle"></label></div><div class="panel-actions"><button type="button" class="select" id="addSocialProfile">Add social profile</button></div></div><div class="panel-section"><h3>Connected profiles ('+(socialData.profiles||[]).length+'/20)</h3><div class="activity" id="socialProfilesList">'+(renderSocialProfiles(socialData.profiles)||'<p class="muted">No social profiles added yet. Add one above to begin.</p>')+'</div></div><p class="muted" style="margin-top:12px">Provider API credentials are configured privately in Railway Variables. A profile with missing credentials or permissions will show an explanation rather than a made-up number. Some platforms restrict which public metrics they expose.</p></div>';
+  const socialLimit=Number(socialData.limit||0),socialUsed=Number(socialData.used||0),socialLocked=!socialLimit;
+  const socialPanel='<div class="card panel section statistics-essential-card" id="socialStatisticsPanel"><div class="panel-head"><div><div class="panel-title">Social platform statistics</div><div class="panel-sub">Choose a creator and add individual Twitch, YouTube or Kick statistics.</div></div><button type="button" class="select" id="refreshAllSocial" '+(socialLocked?'disabled':'')+'>Refresh all</button></div><div class="panel-section"><div class="plan-card-detail">'+esc(String(socialData.tier||'free').toUpperCase())+' · '+socialUsed+' / '+socialLimit+' social counters</div>'+(socialLocked?'<div class="activity-row"><div class="activity-main"><strong>Premium feature</strong><span>Free has no social counters. Premium includes 5; Pro includes 10.</span></div><button type="button" class="select" id="socialUpgrade">View plans</button></div>':'<div class="stat-counter-form"><label class="field">Platform<select id="socialPlatform">'+platformOptions+'</select></label><label class="field">Streamer / channel username<input id="socialHandle" maxlength="200" placeholder="e.g. ninja or @channel"></label><label class="field">Statistic<select id="socialMetric">'+metricOptionsFor((socialData.platforms||[])[0]?.id||'twitch')+'</select></label><label class="field">Counter display name<input id="socialLabel" maxlength="60" placeholder="e.g. Ninja Live Viewers"></label></div><p class="muted">Twitch offers live status and live viewers here. Follower totals require broadcaster-authorised follower access and are not currently available for arbitrary streamers.</p><div class="panel-actions"><button type="button" class="select" id="addSocialProfile" '+(socialUsed>=socialLimit?'disabled':'')+'>Create social counter</button></div>')+'</div><div class="panel-section"><h3>Social counters ('+socialUsed+'/'+socialLimit+')</h3><div class="activity" id="socialProfilesList">'+(renderSocialProfiles(socialData.profiles)||'<p class="muted">No social counters added yet.</p>')+'</div></div><p class="muted">Provider credentials are configured privately in Railway Variables. Only available API metrics are refreshed.</p></div>';
   body.insertAdjacentHTML('beforeend',socialPanel);
+  document.getElementById('socialUpgrade')?.addEventListener('click',()=>select('premium'));
   const profilesHost=document.getElementById('socialProfilesList');
-  const refreshSocial=async()=>{
-    const button=document.getElementById('refreshAllSocial');
-    if(button){button.disabled=true;button.textContent='Refreshing…';}
-    try{
-      const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'refresh'})});
-      if(profilesHost)profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
-      wireSocialProfileButtons();
-    }catch(error){alert('Could not refresh social statistics: '+(error.message||String(error)));}
-    finally{if(button){button.disabled=false;button.textContent='Refresh all';}}
-  };
-  function wireSocialProfileButtons(){
-    profilesHost?.querySelectorAll('[data-refresh-social]').forEach(button=>button.addEventListener('click',refreshSocial));
-    profilesHost?.querySelectorAll('[data-remove-social]').forEach(button=>button.addEventListener('click',async()=>{
-      button.disabled=true;
-      try{
-        const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'remove',profileId:button.dataset.removeSocial})});
-        profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
-        wireSocialProfileButtons();
-      }catch(error){alert('Could not remove social profile: '+(error.message||String(error)));button.disabled=false;}
-    }));
-  }
-  wireSocialProfileButtons();
-  document.getElementById('refreshAllSocial')?.addEventListener('click',refreshSocial);
-  document.getElementById('addSocialProfile')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;
-    const platform=document.getElementById('socialPlatform')?.value;
-    const handle=document.getElementById('socialHandle')?.value?.trim();
-    if(!handle){alert('Enter the Twitch, YouTube or Kick channel first.');return;}
-    button.disabled=true;button.textContent='Adding…';
-    try{
-      const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'add',platform,handle})});
-      profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
-      document.getElementById('socialHandle').value='';
-      wireSocialProfileButtons();
-      await refreshSocial();
-    }catch(error){alert('Could not add social profile: '+(error.message||String(error)));}
-    finally{button.disabled=false;button.textContent='Add social profile';}
-  });
+  const refreshSocial=async()=>{const btn=document.getElementById('refreshAllSocial');if(btn){btn.disabled=true;btn.textContent='Refreshing…';}try{const r=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'refresh'})});profilesHost.innerHTML=renderSocialProfiles(r.profiles)||'<p class="muted">No counters configured.</p>';wireSocialProfileButtons();}catch(e){alert('Could not refresh social statistics: '+e.message);}finally{if(btn){btn.disabled=false;btn.textContent='Refresh all';}}};
+  function wireSocialProfileButtons(){profilesHost?.querySelectorAll('[data-refresh-social]').forEach(x=>x.addEventListener('click',refreshSocial));profilesHost?.querySelectorAll('[data-remove-social]').forEach(x=>x.addEventListener('click',async()=>{x.disabled=true;try{const r=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'remove',profileId:x.dataset.removeSocial})});profilesHost.innerHTML=renderSocialProfiles(r.profiles)||'<p class="muted">No counters configured.</p>';wireSocialProfileButtons();}catch(e){alert('Could not remove counter: '+e.message);x.disabled=false;}}));}
+  wireSocialProfileButtons();document.getElementById('refreshAllSocial')?.addEventListener('click',refreshSocial);
+  const platformSelect=document.getElementById('socialPlatform');platformSelect?.addEventListener('change',()=>{document.getElementById('socialMetric').innerHTML=metricOptionsFor(platformSelect.value);});
+  document.getElementById('addSocialProfile')?.addEventListener('click',async e=>{const btn=e.currentTarget,platform=platformSelect?.value,handle=document.getElementById('socialHandle')?.value?.trim(),metric=document.getElementById('socialMetric')?.value,label=document.getElementById('socialLabel')?.value?.trim();if(!handle){alert('Enter the streamer or channel username.');return;}if(!metric){alert('Choose a statistic.');return;}btn.disabled=true;btn.textContent='Creating…';try{const r=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'add',platform,handle,metric,label})});profilesHost.innerHTML=renderSocialProfiles(r.profiles)||'';document.getElementById('socialHandle').value='';document.getElementById('socialLabel').value='';wireSocialProfileButtons();await refreshSocial();}catch(err){alert('Could not create social counter: '+err.message);}finally{btn.disabled=false;btn.textContent='Create social counter';}});
 
 }
 async function select(section){
