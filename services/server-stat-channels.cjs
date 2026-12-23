@@ -3,11 +3,11 @@ const path = require("path");
 
 const filePath = process.env.SPIDEY_STAT_CHANNELS_FILE ||
   (fs.existsSync("/data") ? "/data/spidey-stat-channels.json" : path.join(__dirname, "..", "data", "spidey-stat-channels.json"));
-let state = { guilds: {} };
+let state = { guilds: {}, peaks: {} };
 try {
   if (fs.existsSync(filePath)) {
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    if (parsed && parsed.guilds) state = parsed;
+    if (parsed && parsed.guilds) state = { guilds: parsed.guilds, peaks: parsed.peaks && typeof parsed.peaks === "object" ? parsed.peaks : {} };
   }
 } catch (error) {
   console.error("[stat-channels] Could not load saved counter configuration:", error.message);
@@ -56,12 +56,15 @@ function remove(guildId, counterId) {
 }
 function metricValue(guild, counter) {
   const members = guild.members.cache;
+  const approximateOnline = Number(guild.approximatePresenceCount);
   switch (counter.metric) {
     case "members": return guild.memberCount ?? members.size;
     case "humans": return members.filter(member => !member.user.bot).size;
     case "bots": return members.filter(member => member.user.bot).size;
     case "channels": return guild.channels.cache.filter(channel => channel.type !== 4).size;
-    case "online": return members.filter(member => !member.user.bot && member.presence && member.presence.status !== "offline").size;
+    case "online": return Number.isFinite(approximateOnline) && approximateOnline >= 0 ? approximateOnline : members.filter(member => !member.user.bot && member.presence && member.presence.status !== "offline").size;
+    case "boosters": return Number(guild.premiumSubscriptionCount) || 0;
+    case "peakOnline": return Number(state.peaks[guild.id]) || 0;
     case "roleMembers": {
       if (!counter.roleId) return 0;
       const role = guild.roles.cache.get(counter.roleId);
@@ -75,8 +78,24 @@ async function refreshGuild(client, guildId) {
   if (!guild) return;
   const counters = list(guild.id);
   if (!counters.length) return;
-  // Do not request every guild member over the Gateway on each refresh.
-  // Member-based counters use the members already cached by normal bot activity.
+  // Fetch Discord's approximate presence count without requesting privileged
+  // member/presence intents or downloading every member in the guild.
+  try {
+    const freshGuild = await guild.fetch({ withCounts: true });
+    if (freshGuild) {
+      guild.approximatePresenceCount = freshGuild.approximatePresenceCount;
+      guild.premiumSubscriptionCount = freshGuild.premiumSubscriptionCount ?? guild.premiumSubscriptionCount;
+      guild.memberCount = freshGuild.memberCount ?? guild.memberCount;
+    }
+  } catch (error) {
+    console.warn("[stat-channels] Could not refresh approximate guild counts for", guild.id, error.message);
+  }
+  const currentOnline = Number(guild.approximatePresenceCount);
+  if (Number.isFinite(currentOnline) && currentOnline >= 0 && currentOnline > (Number(state.peaks[guild.id]) || 0)) {
+    state.peaks[guild.id] = currentOnline;
+    persist();
+  }
+  // Member-based counters use cached data; no full member-list requests are made.
   for (const counter of counters) {
     try {
       const channel = guild.channels.cache.get(counter.channelId) || await guild.channels.fetch(counter.channelId).catch(() => null);
@@ -93,7 +112,7 @@ async function refreshGuild(client, guildId) {
       if (value === null) continue;
       const prefix = counter.label || ({
         members: "Members", humans: "People", bots: "Bots", channels: "Channels",
-        online: "Online", roleMembers: "Role members"
+        online: "Online", boosters: "Nitro Boosters", peakOnline: "Peak Online", roleMembers: "Role members"
       }[counter.metric] || "Stats");
       const name = (prefix + ": " + Number(value).toLocaleString("en-US")).slice(0, 100);
       if (channel.name !== name) await channel.setName(name, "SPIDEY BOT live server statistics counter");
