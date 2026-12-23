@@ -63,7 +63,7 @@ const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 const METRIC_OPTIONS = {
  twitch: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}],
  youtube: [{id:"followers",label:"Subscribers"},{id:"views",label:"Total views"},{id:"videos",label:"Video count"}],
- kick: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
+ kick: [{id:"subscribers",label:"Active subscribers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
 };
 const COUNTER_LIMITS = {free:0,premium:5,pro:10};
 function getCounterLimit(tier){return COUNTER_LIMITS[String(tier||"free").toLowerCase()]||0;}
@@ -83,9 +83,10 @@ function add(guildId, platform, handle, metric, label, tier) {
  if(!limit) throw new Error("Social platform counters require Premium or Pro.");
  if(items.length>=limit) throw new Error("Your "+tier+" plan allows up to "+limit+" social counters per server.");
  if(items.some(x=>x.platform===platform&&x.handle.toLowerCase()===handle.toLowerCase()&&x.metric===metric)) throw new Error("That statistic is already configured for this account.");
- const item={id:require("crypto").randomUUID(),platform,handle,metric,label:label.slice(0,60)||(handle+" "+(METRIC_OPTIONS[platform].find(x=>x.id===metric)?.label||metric)),createdAt:new Date().toISOString(),lastChecked:null,status:"pending",metrics:null,error:null};
+ const item={id:require("crypto").randomUUID(),platform,handle,metric,label:label.slice(0,60)||(handle+" "+(METRIC_OPTIONS[platform].find(x=>x.id===metric)?.label||metric)),channelId:null,createdAt:new Date().toISOString(),lastChecked:null,status:"pending",metrics:null,error:null};
  items.push(item);persist();return {...item};
 }
+function setChannelId(guildId, profileId, channelId) { const profile=getProfile(guildId,profileId); if(!profile) throw new Error("Social counter not found."); profile.channelId=channelId?String(channelId):null; persist(); return {...profile}; }
 function remove(guildId, profileId) {
   const items = getProfiles(String(guildId));
   const next = items.filter(item => item.id !== String(profileId));
@@ -117,6 +118,7 @@ async function youtube(profile) {
   const data = await requestJson("https://www.googleapis.com/youtube/v3/channels?" + params);
   const channel = data.items?.[0];
   if (!channel) throw new Error("YouTube channel was not found. Use its @handle or channel ID.");
+  if (profile.metric === "followers" && channel.statistics?.hiddenSubscriberCount) throw new Error("This YouTube channel hides its subscriber count, so that counter is unavailable.");
   return { displayName: channel.snippet?.title || handle, followers: Number(channel.statistics?.subscriberCount || 0), views: Number(channel.statistics?.viewCount || 0), videos: Number(channel.statistics?.videoCount || 0), url: "https://www.youtube.com/channel/" + channel.id };
 }
 async function reddit(profile) {
@@ -200,7 +202,7 @@ async function kick(profile) {
   const data = await requestJson("https://api.kick.com/public/v1/channels?slug=" + encodeURIComponent(profile.handle), { headers: { Authorization: "Bearer " + tokenData.access_token } });
   const channel = data.data?.[0];
   if (!channel) throw new Error("Kick channel was not found.");
-  return { displayName: channel.streamer?.username || profile.handle, followers: Number(channel.followers_count || 0), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + profile.handle };
+  return { displayName: channel.slug || profile.handle, subscribers: Number(channel.active_subscribers_count || 0), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + (channel.slug || profile.handle) };
 }
 async function fetchMetrics(profile) {
   switch (profile.platform) {
@@ -214,19 +216,44 @@ async function fetchMetrics(profile) {
     default: throw new Error("No official API adapter is available for this platform.");
   }
 }
-async function refresh(guildId) {
-  const profiles = getProfiles(String(guildId));
-  const results = [];
-  for (const profile of profiles) {
-    try {
-      const metrics = await fetchMetrics(profile);
-      profile.metrics = metrics; profile.status = "connected"; profile.error = null; profile.lastChecked = new Date().toISOString();
-    } catch (error) {
-      profile.status = "error"; profile.error = error.message || "Provider request failed"; profile.lastChecked = new Date().toISOString();
+function socialCounterValue(profile) {
+  const metrics=profile.metrics||{};
+  const value=metrics[profile.metric];
+  if (typeof value === "boolean") return value ? "LIVE" : "OFFLINE";
+  if (typeof value === "number") return value.toLocaleString("en-US");
+  return value == null ? "Unavailable" : String(value);
+}
+async function refreshProfile(guildId, profileId, client) {
+  const profile=getProfile(String(guildId),String(profileId));
+  if(!profile) throw new Error("Social counter not found.");
+  try {
+    profile.metrics=await fetchMetrics(profile);
+    profile.status="connected"; profile.error=null; profile.lastChecked=new Date().toISOString();
+    if(client && profile.channelId) {
+      const guild=client.guilds.cache.get(String(guildId));
+      const channel=guild ? await guild.channels.fetch(profile.channelId).catch(()=>null) : null;
+      if(channel && typeof channel.setName==="function") {
+        const channelName=(profile.label+": "+socialCounterValue(profile)).slice(0,100);
+        if(channel.name!==channelName) await channel.setName(channelName,"SPIDEY BOT social platform statistics counter");
+      } else {
+        console.warn("[social-statistics] Counter channel is missing for profile",profile.id);
+      }
     }
-    results.push({ ...profile, metrics: profile.metrics ? { ...profile.metrics } : null });
+  } catch(error) {
+    profile.status="error"; profile.error=error.message||"Provider request failed"; profile.lastChecked=new Date().toISOString();
   }
   persist();
+  return {...profile,metrics:profile.metrics?{...profile.metrics}:null};
+}
+async function refresh(guildId, client) {
+  const profiles=getProfiles(String(guildId)),results=[];
+  for(const profile of profiles) results.push(await refreshProfile(guildId,profile.id,client));
   return results;
 }
-module.exports = { PLATFORMS, PLATFORM_LABELS, METRIC_OPTIONS, getCounterLimit, list, add, remove, refresh, getProfile, saveTwitchAuth, getTwitchAuth, isTwitchAuthorised };
+async function refreshAll(client) {
+  for(const guildId of Object.keys(state.guilds)) {
+    try { await refresh(guildId,client); }
+    catch(error) { console.error("[social-statistics] Guild refresh failed",guildId,error.message); }
+  }
+}
+module.exports = { PLATFORMS, PLATFORM_LABELS, METRIC_OPTIONS, getCounterLimit, list, add, remove, refresh, refreshProfile, refreshAll, setChannelId, getProfile, saveTwitchAuth, getTwitchAuth, isTwitchAuthorised };
