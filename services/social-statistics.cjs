@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { ChannelType, PermissionFlagsBits } = require("discord.js");
+const statisticsCategory = require("./statistics-category.cjs");
 
 const filePath = process.env.SPIDEY_SOCIAL_STATS_FILE ||
   (fs.existsSync("/data") ? "/data/spidey-social-statistics.json" : path.join(__dirname, "..", "data", "spidey-social-statistics.json"));
@@ -252,13 +253,15 @@ async function refreshProfile(guildId, profileId, client) {
         const botMember=guild.members.me || await guild.members.fetchMe().catch(()=>null);
         if(!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) throw new Error("SPIDEY BOT needs Manage Channels permission to create and update social counter channels.");
         const name=(profile.label+": "+socialCounterValue(profile)).slice(0,100);
+        const { category } = await statisticsCategory.ensure(guild);
         let channel=profile.channelId?await guild.channels.fetch(profile.channelId).catch(()=>null):null;
         if(!channel) {
-          channel=await guild.channels.create({name,type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
+          channel=await guild.channels.create({name,type:ChannelType.GuildVoice,parent:category.id,reason:"SPIDEY BOT social platform statistics counter"});
           profile.channelId=channel.id;
         } else if(typeof channel.setName==="function" && channel.name!==name) {
           await channel.setName(name,"SPIDEY BOT social platform statistics counter");
         }
+        await statisticsCategory.syncChannel(guild,channel);
         profile.channelError=null;
       }
     } catch(error) {
