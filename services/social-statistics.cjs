@@ -73,7 +73,7 @@ function getProfiles(guildId) {
   for (const profile of state.guilds[guildId]) {
     if (profile.platform === "kick" && profile.metric === "followers") {
       profile.metric = "subscribers";
-      profile.label = String(profile.label || profile.handle).replace(/\\bfollowers\\b/i, "Active subscribers");
+      profile.label = String(profile.label || profile.handle).replace(/\bfollowers\b/i, "Active subscribers");
     }
   }
   return state.guilds[guildId];
