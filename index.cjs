@@ -26,6 +26,7 @@ const { execFileSync } = require("child_process");
 const serverStatistics = require("./services/server-statistics.cjs");
 const serverStatChannels = require("./services/server-stat-channels.cjs");
 const socialStatistics = require("./services/social-statistics.cjs");
+const statisticsCategory = require("./services/statistics-category.cjs");
 const automationRuntime = require("./src/features/automation/automation.service.cjs");
 require("dotenv").config();
 console.log("[DEBUG] Dotenv loaded, env vars:");
@@ -9530,8 +9531,17 @@ app.get("/api/dashboard/social-statistics", (req, res) => {
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
   if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
-  const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId).map(profile=>({...profile,channelName:client.guilds.cache.get(guildId)?.channels.cache.get(profile.channelId)?.name||null}));
-  return res.json({profiles,platforms:socialStatistics.PLATFORMS.map(id=>({id,name:socialStatistics.PLATFORM_LABELS[id]})),metricOptions:socialStatistics.METRIC_OPTIONS,tier,limit:socialStatistics.getCounterLimit(tier),used:profiles.length});
+  const guild=client.guilds.cache.get(guildId);
+  const rawProfiles=socialStatistics.list(guildId);
+  if(rawProfiles.some(profile=>profile.channelId)) {
+    await statisticsCategory.ensure(guild);
+    for(const profile of rawProfiles) {
+      const channel=profile.channelId?guild.channels.cache.get(profile.channelId)||await guild.channels.fetch(profile.channelId).catch(()=>null):null;
+      if(channel) await statisticsCategory.syncChannel(guild,channel);
+    }
+  }
+  const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId).map(profile=>({...profile,channelName:guild?.channels.cache.get(profile.channelId)?.name||null}));
+  return res.json({profiles,platforms:socialStatistics.PLATFORMS.map(id=>({id,name:socialStatistics.PLATFORM_LABELS[id]})),metricOptions:socialStatistics.METRIC_OPTIONS,tier,limit:socialStatistics.getCounterLimit(tier),used:profiles.length,statisticsAccess:guild?statisticsCategory.describe(guild):null});
 });
 
 app.post("/api/dashboard/social-statistics", async (req, res) => {
@@ -9557,7 +9567,9 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
         if(metricValue==null&&!awaitingTwitchAuthorisation) throw new Error(checked.metrics?.followersUnavailable||"The platform did not return the selected statistic.");
         if(!awaitingTwitchAuthorisation) {
           const displayValue=typeof metricValue==="boolean"?(metricValue?"LIVE":"OFFLINE"):typeof metricValue==="number"?metricValue.toLocaleString("en-US"):String(metricValue);
-          channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
+          const { category } = await statisticsCategory.ensure(guild);
+          channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,parent:category.id,reason:"SPIDEY BOT social platform statistics counter"});
+          await statisticsCategory.syncChannel(guild,channel);
           socialStatistics.setChannelId(guildId,profile.id,channel.id);
         }
         const saved=socialStatistics.list(guildId).find(item=>item.id===profile.id);
@@ -9585,6 +9597,32 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
     return res.status(400).json({ error: "Choose add, remove, or refresh." });
   } catch (error) {
     return res.status(400).json({ error: error.message || "Could not update social statistics." });
+  }
+});
+
+app.get("/api/dashboard/statistics-category", async (req, res) => {
+  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+  const guildId = String(req.query.guildId || "");
+  if (!guildId) return res.status(400).json({ error: "Missing guildId" });
+  if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return res.status(404).json({ error: "SPIDEY BOT is not connected to this server" });
+  const hasCounters = serverStatChannels.list(guildId).length > 0 || socialStatistics.list(guildId).some(profile => profile.channelId);
+  if (hasCounters) await statisticsCategory.ensure(guild);
+  return res.json({ success: true, configured: hasCounters, ...statisticsCategory.describe(guild) });
+});
+app.post("/api/dashboard/statistics-category", express.json(), async (req, res) => {
+  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+  const guildId = String(req.body?.guildId || "");
+  if (!guildId) return res.status(400).json({ error: "Missing guildId" });
+  if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return res.status(404).json({ error: "SPIDEY BOT is not connected to this server" });
+  try {
+    await statisticsCategory.configure(guild, req.body?.roleId);
+    return res.json({ success: true, ...statisticsCategory.describe(guild) });
+  } catch (error) {
+    return res.status(400).json({ error: error.message || "Could not update Statistics access." });
   }
 });
 
@@ -10434,11 +10472,19 @@ app.get("/api/dashboard/stat-channel-counters", async (req, res) => {
   const planPolicy = subscriptionManager.getGuildPlanPolicy(guildId);
   const tier = String(planPolicy?.tier || getGuildConfig(guildId)?.tier || "free").toLowerCase();
   const limit = tier === "pro" ? 20 : tier === "premium" ? 10 : 5;
-  res.json({ tier, limit, counters: serverStatChannels.list(guildId).map(item => ({
+  const savedCounters = serverStatChannels.list(guildId);
+  if (savedCounters.length) {
+    const setup = await statisticsCategory.ensure(guild);
+    for (const item of savedCounters) {
+      const channel = guild.channels.cache.get(item.channelId) || await guild.channels.fetch(item.channelId).catch(() => null);
+      if (channel) await statisticsCategory.syncChannel(guild, channel);
+    }
+  }
+  res.json({ tier, limit, counters: savedCounters.map(item => ({
     ...item,
     channelName: guild.channels.cache.get(item.channelId)?.name || "Missing channel",
     roleName: item.roleId ? (guild.roles.cache.get(item.roleId)?.name || "Missing role") : null
-  })), channels: guild.channels.cache.filter(channel => typeof channel.setName === "function").map(channel => ({ id: channel.id, name: channel.name })), roles: guild.roles.cache.filter(role => role.id !== guild.id).map(role => ({ id: role.id, name: role.name })) });
+  })), channels: guild.channels.cache.filter(channel => typeof channel.setName === "function").map(channel => ({ id: channel.id, name: channel.name })), roles: guild.roles.cache.filter(role => role.id !== guild.id).map(role => ({ id: role.id, name: role.name })), statisticsAccess: statisticsCategory.describe(guild) });
 });
 
 app.post("/api/dashboard/stat-channel-counters", express.json(), async (req, res) => {
@@ -10477,7 +10523,9 @@ app.post("/api/dashboard/stat-channel-counters", express.json(), async (req, res
       const role = metric === "roleMembers" ? guild.roles.cache.get(roleId) : null;
       const baseName = role ? role.name : (label || ({members:"members",humans:"human-members",bots:"bot-accounts",channels:"server-channels",online:"online-members",boosters:"nitro-boosters",peakOnline:"peak-online"}[metric] || "statistics"));
       const safeName = String(baseName).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,90) || "statistics";
-      channel = await guild.channels.create({ name: safeName, type: ChannelType.GuildVoice, reason: "SPIDEY BOT live statistics counter created from dashboard" });
+      const { category } = await statisticsCategory.ensure(guild);
+      channel = await guild.channels.create({ name: safeName, type: ChannelType.GuildVoice, parent: category.id, reason: "SPIDEY BOT live statistics counter created from dashboard" });
+      await statisticsCategory.syncChannel(guild, channel);
       channelId = channel.id;
       createdChannel = true;
     } else {
@@ -10487,6 +10535,7 @@ app.post("/api/dashboard/stat-channel-counters", express.json(), async (req, res
       if (!channel || typeof channel.setName !== "function") return res.status(400).json({ error: "Choose a text or voice channel that SPIDEY BOT can rename." });
       const botPermissions = channel.permissionsFor(client.user);
       if (botPermissions && !botPermissions.has(PermissionFlagsBits.ManageChannels)) return res.status(403).json({ error: "SPIDEY BOT needs Manage Channels permission for that channel." });
+      await statisticsCategory.syncChannel(guild, channel);
       const counter = serverStatChannels.add(guildId, { channelId, metric, label, roleId });
       await serverStatChannels.refreshGuild(client, guildId);
       return res.json({ success: true, createdChannel: createdChannel ? { id: channel.id, name: channel.name } : null, counter, counters: serverStatChannels.list(guildId) });
