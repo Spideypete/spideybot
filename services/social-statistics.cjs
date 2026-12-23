@@ -69,6 +69,13 @@ const COUNTER_LIMITS = {free:0,premium:5,pro:10};
 function getCounterLimit(tier){return COUNTER_LIMITS[String(tier||"free").toLowerCase()]||0;}
 function getProfiles(guildId) {
   if (!Array.isArray(state.guilds[guildId])) state.guilds[guildId] = [];
+  // Migrate legacy Kick "followers" profiles to the official active-subscriber metric.
+  for (const profile of state.guilds[guildId]) {
+    if (profile.platform === "kick" && profile.metric === "followers") {
+      profile.metric = "subscribers";
+      profile.label = String(profile.label || profile.handle).replace(/\\bfollowers\\b/i, "Active subscribers");
+    }
+  }
   return state.guilds[guildId];
 }
 function list(guildId) {
@@ -202,7 +209,8 @@ async function kick(profile) {
   const data = await requestJson("https://api.kick.com/public/v1/channels?slug=" + encodeURIComponent(profile.handle), { headers: { Authorization: "Bearer " + tokenData.access_token } });
   const channel = data.data?.[0];
   if (!channel) throw new Error("Kick channel was not found.");
-  return { displayName: channel.slug || profile.handle, subscribers: Number(channel.active_subscribers_count || 0), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + (channel.slug || profile.handle) };
+  if (channel.active_subscribers_count == null || !Number.isFinite(Number(channel.active_subscribers_count))) throw new Error("Kick did not return an active subscriber total for this channel. Check that the Kick developer app has access to the official channel API.");
+  return { displayName: channel.slug || profile.handle, subscribers: Number(channel.active_subscribers_count), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + (channel.slug || profile.handle) };
 }
 async function fetchMetrics(profile) {
   switch (profile.platform) {
