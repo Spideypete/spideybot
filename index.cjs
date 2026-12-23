@@ -1718,6 +1718,13 @@ client.once("clientReady", async () => {
     }, 5 * 60 * 1000);
     if (typeof global.__spideyStatChannelRefreshTimer.unref === "function") global.__spideyStatChannelRefreshTimer.unref();
   }
+  socialStatistics.refreshAll(client).catch(error => console.error("[social-statistics] Initial refresh failed:", error.message));
+  if (!global.__spideySocialStatisticsRefreshTimer) {
+    global.__spideySocialStatisticsRefreshTimer = setInterval(() => {
+      socialStatistics.refreshAll(client).catch(error => console.error("[social-statistics] Scheduled refresh failed:", error.message));
+    }, 5 * 60 * 1000);
+    if (typeof global.__spideySocialStatisticsRefreshTimer.unref === "function") global.__spideySocialStatisticsRefreshTimer.unref();
+  }
   try {
     const socialNotificationsHandler = require('./src/features/social-notifications/social-notifications.handler.cjs');
     socialNotificationsHandler.startPolling(client);
@@ -9522,7 +9529,7 @@ app.get("/api/dashboard/social-statistics", (req, res) => {
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
   if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
-  const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId);
+  const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId).map(profile=>({...profile,channelName:client.guilds.cache.get(guildId)?.channels.cache.get(profile.channelId)?.name||null}));
   return res.json({profiles,platforms:socialStatistics.PLATFORMS.map(id=>({id,name:socialStatistics.PLATFORM_LABELS[id]})),metricOptions:socialStatistics.METRIC_OPTIONS,tier,limit:socialStatistics.getCounterLimit(tier),used:profiles.length});
 });
 
@@ -9535,16 +9542,39 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
     const action = String(req.body?.action || "");
     if (action === "add") {
       const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free");
+      const guild=client.guilds.cache.get(guildId);
+      if(!guild) return res.status(404).json({error:"SPIDEY BOT is not connected to this server."});
+      const botMember=guild.members.me;
+      if(!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) return res.status(403).json({error:"SPIDEY BOT needs Manage Channels permission to create and update social counter channels."});
       const profile=socialStatistics.add(guildId,req.body?.platform,req.body?.handle,req.body?.metric,req.body?.label,tier);
-      return res.status(201).json({success:true,profile,profiles:socialStatistics.list(guildId)});
+      let channel=null;
+      try {
+        const checked=await socialStatistics.refreshProfile(guildId,profile.id);
+        if(checked.status!=="connected") throw new Error(checked.error||"The platform did not return this statistic.");
+        const metricValue=checked.metrics?.[checked.metric];
+        const displayValue=typeof metricValue==="boolean"?(metricValue?"LIVE":"OFFLINE"):typeof metricValue==="number"?metricValue.toLocaleString("en-US"):String(metricValue??"Unavailable");
+        channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
+        socialStatistics.setChannelId(guildId,profile.id,channel.id);
+        const saved=socialStatistics.list(guildId).find(item=>item.id===profile.id);
+        return res.status(201).json({success:true,profile:{...saved,channelName:channel.name},profiles:socialStatistics.list(guildId).map(item=>({...item,channelName:item.channelId===channel.id?channel.name:null}))});
+      } catch(error) {
+        if(channel) await channel.delete("Cleanup after failed social counter setup").catch(()=>{});
+        socialStatistics.remove(guildId,profile.id);
+        throw error;
+      }
     }
     if (action === "remove") {
-      if (!socialStatistics.remove(guildId, String(req.body?.profileId || ""))) return res.status(404).json({ error: "Social profile not found" });
+      const profile=socialStatistics.getProfile(guildId,String(req.body?.profileId||""));
+      if (!profile || !socialStatistics.remove(guildId,profile.id)) return res.status(404).json({ error: "Social profile not found" });
+      if(profile.channelId) {
+        const channel=await client.guilds.cache.get(guildId)?.channels.fetch(profile.channelId).catch(()=>null);
+        if(channel) await channel.delete("Social platform statistics counter removed").catch(error=>console.warn("[social-statistics] Could not delete counter channel:",error.message));
+      }
       return res.json({ success: true, profiles: socialStatistics.list(guildId) });
     }
     if (action === "refresh") {
-      const profiles = await socialStatistics.refresh(guildId);
-      return res.json({ success: true, profiles });
+      const profiles = await socialStatistics.refresh(guildId,client);
+      return res.json({ success: true, profiles: profiles.map(profile=>({...profile,channelName:client.guilds.cache.get(guildId)?.channels.cache.get(profile.channelId)?.name||null})) });
     }
     return res.status(400).json({ error: "Choose add, remove, or refresh." });
   } catch (error) {
