@@ -2,6 +2,7 @@
 // Credentials are read only from the hosting environment; never from browser input.
 const fs = require("fs");
 const path = require("path");
+const { ChannelType, PermissionFlagsBits } = require("discord.js");
 
 const filePath = process.env.SPIDEY_SOCIAL_STATS_FILE ||
   (fs.existsSync("/data") ? "/data/spidey-social-statistics.json" : path.join(__dirname, "..", "data", "spidey-social-statistics.json"));
@@ -237,18 +238,31 @@ async function refreshProfile(guildId, profileId, client) {
   try {
     profile.metrics=await fetchMetrics(profile);
     profile.status="connected"; profile.error=null; profile.lastChecked=new Date().toISOString();
-    if(client && profile.channelId) {
-      const guild=client.guilds.cache.get(String(guildId));
-      const channel=guild ? await guild.channels.fetch(profile.channelId).catch(()=>null) : null;
-      if(channel && typeof channel.setName==="function") {
-        const channelName=(profile.label+": "+socialCounterValue(profile)).slice(0,100);
-        if(channel.name!==channelName) await channel.setName(channelName,"SPIDEY BOT social platform statistics counter");
-      } else {
-        console.warn("[social-statistics] Counter channel is missing for profile",profile.id);
-      }
-    }
   } catch(error) {
     profile.status="error"; profile.error=error.message||"Provider request failed"; profile.lastChecked=new Date().toISOString();
+    persist();
+    return {...profile,metrics:profile.metrics?{...profile.metrics}:null};
+  }
+  if(client) {
+    try {
+      const guild=client.guilds.cache.get(String(guildId));
+      if(guild) {
+        const botMember=guild.members.me || await guild.members.fetchMe().catch(()=>null);
+        if(!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) throw new Error("SPIDEY BOT needs Manage Channels permission to create and update social counter channels.");
+        const name=(profile.label+": "+socialCounterValue(profile)).slice(0,100);
+        let channel=profile.channelId?await guild.channels.fetch(profile.channelId).catch(()=>null):null;
+        if(!channel) {
+          channel=await guild.channels.create({name,type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
+          profile.channelId=channel.id;
+        } else if(typeof channel.setName==="function" && channel.name!==name) {
+          await channel.setName(name,"SPIDEY BOT social platform statistics counter");
+        }
+        profile.channelError=null;
+      }
+    } catch(error) {
+      profile.channelError=error.message||"Could not create or update the Discord counter channel.";
+      console.error("[social-statistics] Could not sync Discord counter for",profile.id,profile.channelError);
+    }
   }
   persist();
   return {...profile,metrics:profile.metrics?{...profile.metrics}:null};
