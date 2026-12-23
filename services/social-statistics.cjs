@@ -26,6 +26,13 @@ function persist() {
 }
 const PLATFORMS = ["twitch", "youtube", "kick"];
 const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
+const METRIC_OPTIONS = {
+ twitch: [{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}],
+ youtube: [{id:"followers",label:"Subscribers"},{id:"views",label:"Total views"},{id:"videos",label:"Video count"}],
+ kick: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
+};
+const COUNTER_LIMITS = {free:0,premium:5,pro:10};
+function getCounterLimit(tier){return COUNTER_LIMITS[String(tier||"free").toLowerCase()]||0;}
 function getProfiles(guildId) {
   if (!Array.isArray(state.guilds[guildId])) state.guilds[guildId] = [];
   return state.guilds[guildId];
@@ -33,18 +40,17 @@ function getProfiles(guildId) {
 function list(guildId) {
   return getProfiles(String(guildId)).map(item => ({ ...item, metrics: item.metrics ? { ...item.metrics } : null }));
 }
-function add(guildId, platform, handle) {
-  platform = String(platform || "").toLowerCase();
-  handle = String(handle || "").trim().replace(/^@/, "");
-  if (!PLATFORMS.includes(platform)) throw new Error("Choose a supported social platform.");
-  if (!handle || handle.length > 200) throw new Error("Enter a valid account, channel, or community name.");
-  const items = getProfiles(String(guildId));
-  if (items.some(item => item.platform === platform && item.handle.toLowerCase() === handle.toLowerCase())) {
-    throw new Error("That social profile is already connected to this server.");
-  }
-  if (items.length >= 20) throw new Error("A server can have up to 20 social profiles.");
-  const item = { id: require("crypto").randomUUID(), platform, handle, createdAt: new Date().toISOString(), lastChecked: null, status: "pending", metrics: null, error: null };
-  items.push(item); persist(); return { ...item };
+function add(guildId, platform, handle, metric, label, tier) {
+ platform=String(platform||"").toLowerCase(); handle=String(handle||"").trim().replace(/^@/,""); metric=String(metric||"").toLowerCase(); label=String(label||"").trim();
+ if(!PLATFORMS.includes(platform)) throw new Error("Choose a supported social platform.");
+ if(!handle||handle.length>200) throw new Error("Enter a valid account or channel name.");
+ if(!METRIC_OPTIONS[platform].some(x=>x.id===metric)) throw new Error("Choose a statistic available for this platform.");
+ const items=getProfiles(String(guildId)), limit=getCounterLimit(tier);
+ if(!limit) throw new Error("Social platform counters require Premium or Pro.");
+ if(items.length>=limit) throw new Error("Your "+tier+" plan allows up to "+limit+" social counters per server.");
+ if(items.some(x=>x.platform===platform&&x.handle.toLowerCase()===handle.toLowerCase()&&x.metric===metric)) throw new Error("That statistic is already configured for this account.");
+ const item={id:require("crypto").randomUUID(),platform,handle,metric,label:label.slice(0,60)||(handle+" "+(METRIC_OPTIONS[platform].find(x=>x.id===metric)?.label||metric)),createdAt:new Date().toISOString(),lastChecked:null,status:"pending",metrics:null,error:null};
+ items.push(item);persist();return {...item};
 }
 function remove(guildId, profileId) {
   const items = getProfiles(String(guildId));
@@ -106,15 +112,6 @@ async function twitch(profile) {
   const streamData = await requestJson("https://api.twitch.tv/helix/streams?user_id=" + encodeURIComponent(user.id), { headers });
   const stream = streamData.data?.[0] || null;
   const metrics = { displayName: user.display_name || profile.handle, live: Boolean(stream), viewers: stream ? Number(stream.viewer_count || 0) : 0, url: "https://twitch.tv/" + user.login };
-  // Helix follower totals require a broadcaster/moderator user token with moderator:read:followers.
-  if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID === user.id) {
-    try {
-      const followers = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", { headers });
-      metrics.followers = Number(followers.total || 0);
-    } catch (error) { metrics.followersUnavailable = error.message; }
-  } else {
-    metrics.followersUnavailable = "Twitch requires the broadcaster's authorised user token with moderator:read:followers for follower totals.";
-  }
   return metrics;
 }
 async function instagram(profile) {
@@ -165,7 +162,7 @@ async function refresh(guildId) {
   for (const profile of profiles) {
     try {
       const metrics = await fetchMetrics(profile);
-      profile.metrics = metrics; profile.status = "connected"; profile.error = metrics.followersUnavailable || null; profile.lastChecked = new Date().toISOString();
+      profile.metrics = metrics; profile.status = "connected"; profile.error = null; profile.lastChecked = new Date().toISOString();
     } catch (error) {
       profile.status = "error"; profile.error = error.message || "Provider request failed"; profile.lastChecked = new Date().toISOString();
     }
@@ -174,4 +171,4 @@ async function refresh(guildId) {
   persist();
   return results;
 }
-module.exports = { PLATFORMS, PLATFORM_LABELS, list, add, remove, refresh };
+module.exports = { PLATFORMS, PLATFORM_LABELS, METRIC_OPTIONS, getCounterLimit, list, add, remove, refresh };

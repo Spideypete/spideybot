@@ -9455,7 +9455,8 @@ app.get("/api/dashboard/social-statistics", (req, res) => {
   const guildId = String(req.query.guildId || "");
   if (!guildId) return res.status(400).json({ error: "Missing guildId" });
   if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
-  return res.json({ profiles: socialStatistics.list(guildId), platforms: socialStatistics.PLATFORMS.map(id => ({ id, name: socialStatistics.PLATFORM_LABELS[id] })) });
+  const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free"),profiles=socialStatistics.list(guildId);
+  return res.json({profiles,platforms:socialStatistics.PLATFORMS.map(id=>({id,name:socialStatistics.PLATFORM_LABELS[id]})),metricOptions:socialStatistics.METRIC_OPTIONS,tier,limit:socialStatistics.getCounterLimit(tier),used:profiles.length});
 });
 
 app.post("/api/dashboard/social-statistics", async (req, res) => {
@@ -9466,8 +9467,9 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
   try {
     const action = String(req.body?.action || "");
     if (action === "add") {
-      const profile = socialStatistics.add(guildId, req.body?.platform, req.body?.handle);
-      return res.status(201).json({ success: true, profile, profiles: socialStatistics.list(guildId) });
+      const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free");
+      const profile=socialStatistics.add(guildId,req.body?.platform,req.body?.handle,req.body?.metric,req.body?.label,tier);
+      return res.status(201).json({success:true,profile,profiles:socialStatistics.list(guildId)});
     }
     if (action === "remove") {
       if (!socialStatistics.remove(guildId, String(req.body?.profileId || ""))) return res.status(404).json({ error: "Social profile not found" });
