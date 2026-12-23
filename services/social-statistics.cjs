@@ -159,7 +159,7 @@ async function twitch(profile) {
         auth = { ...auth, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token || auth.refreshToken, expiresAt: Date.now() + Number(refreshed.expires_in || 0) * 1000 };
         profile.twitchAuth = encryptAuth(auth);
       }
-      const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&moderator_id=" + encodeURIComponent(auth.authorisedUserId) + "&first=1", {
+      const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", {
         headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + auth.accessToken }
       });
       metrics.followers = Number(followerData.total || 0);
