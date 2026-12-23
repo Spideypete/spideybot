@@ -81,7 +81,7 @@ async function refreshGuild(client, guildId) {
   // Fetch Discord's approximate presence count without requesting privileged
   // member/presence intents or downloading every member in the guild.
   try {
-    const freshGuild = await guild.fetch({ withCounts: true });
+    const freshGuild = await client.guilds.fetch({ guild: guild.id, withCounts: true, force: true });
     if (freshGuild) {
       guild.approximatePresenceCount = freshGuild.approximatePresenceCount;
       guild.premiumSubscriptionCount = freshGuild.premiumSubscriptionCount ?? guild.premiumSubscriptionCount;
