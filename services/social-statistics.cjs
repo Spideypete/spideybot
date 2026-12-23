@@ -246,6 +246,13 @@ async function refreshProfile(guildId, profileId, client) {
   }
   if(client && profile.metrics?.[profile.metric] == null) {
     profile.channelError=profile.metrics?.followersUnavailable || "The provider did not return the selected statistic yet. Check its authorisation and API access.";
+    try {
+      const guild=client.guilds.cache.get(String(guildId));
+      const channel=guild&&profile.channelId?(guild.channels.cache.get(profile.channelId)||await guild.channels.fetch(profile.channelId).catch(()=>null)):null;
+      if(guild&&channel) await statisticsCategory.syncChannel(guild,channel);
+    } catch(error) {
+      profile.channelError += " Category sync: " + (error.message||"failed");
+    }
   } else if(client) {
     try {
       const guild=client.guilds.cache.get(String(guildId));
