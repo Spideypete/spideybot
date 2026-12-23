@@ -30,6 +30,10 @@ function getSettings(guildId) {
 async function ensure(guild) {
   if (!guild) throw new Error("Discord server is unavailable.");
   const settings = getSettings(guild.id);
+  const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
+  if (!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) {
+    throw new Error("SPIDEY BOT needs Manage Channels permission to configure the Statistics category.");
+  }
   let category = settings.categoryId ? await guild.channels.fetch(settings.categoryId).catch(() => null) : null;
   if (!category || category.type !== ChannelType.GuildCategory) {
     category = guild.channels.cache.find(channel => channel.type === ChannelType.GuildCategory && channel.name.toLowerCase() === "statistics") || null;
@@ -38,15 +42,16 @@ async function ensure(guild) {
   }
   let defaultRole = settings.defaultRoleId ? guild.roles.cache.get(settings.defaultRoleId) : null;
   if (!defaultRole) {
-    defaultRole = guild.roles.cache.find(role => role.name === "Statistics Viewer") || null;
-    if (!defaultRole) defaultRole = await guild.roles.create({ name: "Statistics Viewer", permissions: [], reason: "Default role for viewing SPIDEY BOT statistics counters" });
+    defaultRole = guild.roles.cache.find(role => role.name === "Statistics Viewer" && !role.managed) || null;
+    if (!defaultRole) {
+      if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+        throw new Error("SPIDEY BOT needs Manage Roles permission once to create the default Statistics Viewer role.");
+      }
+      defaultRole = await guild.roles.create({ name: "Statistics Viewer", permissions: [], reason: "Default role for viewing SPIDEY BOT statistics counters" });
+    }
     settings.defaultRoleId = defaultRole.id;
   }
   if (!settings.selectedRoleId || !guild.roles.cache.has(settings.selectedRoleId)) settings.selectedRoleId = defaultRole.id;
-  const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
-  if (!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels) || !botMember?.permissions?.has(PermissionFlagsBits.ManageRoles)) {
-    throw new Error("SPIDEY BOT needs Manage Channels and Manage Roles permissions to configure the Statistics category.");
-  }
   const selectedRole = guild.roles.cache.get(settings.selectedRoleId);
   const overwrites = [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
