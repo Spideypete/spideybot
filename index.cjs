@@ -9500,7 +9500,7 @@ app.get("/auth/twitch/callback", async (req, res) => {
     const targetData = await targetResponse.json().catch(() => ({}));
     const broadcaster = targetData.data?.[0];
     if (!targetResponse.ok || !broadcaster) throw new Error("The Twitch channel @" + profile.handle + " could not be found.");
-    const checkResponse = await fetch("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(broadcaster.id) + "&first=1", { headers, signal: AbortSignal.timeout(12000) });
+    const checkResponse = await fetch("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(broadcaster.id) + "&moderator_id=" + encodeURIComponent(identity.id) + "&first=1", { headers, signal: AbortSignal.timeout(12000) });
     const checkData = await checkResponse.json().catch(() => ({}));
     if (!checkResponse.ok || typeof checkData.total !== "number") throw new Error("This Twitch account is not authorised to read @" + profile.handle + "'s followers. Sign in as that broadcaster or one of their moderators, and approve moderator:read:followers.");
     socialStatistics.saveTwitchAuth(pending.guildId, pending.profileId, {
