@@ -9450,6 +9450,73 @@ app.get("/api/dashboard/active-members", (req, res) => {
   });
 });
 
+
+function twitchRedirectUri() {
+  return String(process.env.TWITCH_REDIRECT_URI || "https://spidey-bot.com/auth/twitch/callback").trim();
+}
+app.get("/auth/twitch/connect", (req, res) => {
+  if (!req.session?.authenticated) return res.redirect("/login");
+  const guildId = String(req.query.guildId || ""), profileId = String(req.query.profileId || "");
+  if (!guildId || !profileId || !(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).send("You do not have administrator access to this server.");
+  const profile = socialStatistics.getProfile(guildId, profileId);
+  if (!profile || profile.platform !== "twitch" || profile.metric !== "followers") return res.status(404).send("Twitch follower counter not found.");
+  if (!process.env.TWITCH_CLIENT_ID || !process.env.TWITCH_CLIENT_SECRET) return res.status(503).send("Twitch API credentials are missing from Railway Variables.");
+  const state = crypto.randomBytes(32).toString("hex");
+  req.session.twitchOAuthState = { state, guildId, profileId, expiresAt: Date.now() + 10 * 60 * 1000 };
+  const params = new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID, redirect_uri: twitchRedirectUri(), response_type: "code", scope: "moderator:read:followers", state });
+  return res.redirect("https://id.twitch.tv/oauth2/authorize?" + params.toString());
+});
+app.get("/auth/twitch/callback", async (req, res) => {
+  const pending = req.session?.twitchOAuthState;
+  delete req.session.twitchOAuthState;
+  if (req.query.error) return res.status(400).send("Twitch authorisation was cancelled or denied. Return to Social Statistics and try Connect Twitch again.");
+  if (!req.query.code || !req.query.state || !pending || pending.state !== String(req.query.state) || pending.expiresAt < Date.now()) return res.status(400).send("Twitch authorisation expired or failed state validation. Start Connect Twitch again.");
+  try {
+    const tokenResponse = await fetch("https://id.twitch.tv/oauth2/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID, client_secret: process.env.TWITCH_CLIENT_SECRET, code: String(req.query.code), grant_type: "authorization_code", redirect_uri: twitchRedirectUri() }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const tokenData = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokenData.access_token || !tokenData.refresh_token) throw new Error(tokenData.message || tokenData.error_description || "Twitch token exchange failed.");
+    const headers = { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + tokenData.access_token };
+    const identityResponse = await fetch("https://api.twitch.tv/helix/users", { headers, signal: AbortSignal.timeout(12000) });
+    const identityData = await identityResponse.json().catch(() => ({}));
+    const identity = identityData.data?.[0];
+    if (!identityResponse.ok || !identity) throw new Error("Twitch could not identify the account that authorised access.");
+    const profile = socialStatistics.getProfile(pending.guildId, pending.profileId);
+    if (!profile || profile.platform !== "twitch") throw new Error("The Twitch counter no longer exists.");
+    const appTokenResponse = await fetch("https://id.twitch.tv/oauth2/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID, client_secret: process.env.TWITCH_CLIENT_SECRET, grant_type: "client_credentials" }),
+      signal: AbortSignal.timeout(12000)
+    });
+    const appTokenData = await appTokenResponse.json().catch(() => ({}));
+    if (!appTokenResponse.ok || !appTokenData.access_token) throw new Error("Could not look up the target Twitch channel.");
+    const targetResponse = await fetch("https://api.twitch.tv/helix/users?login=" + encodeURIComponent(profile.handle), {
+      headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + appTokenData.access_token },
+      signal: AbortSignal.timeout(12000)
+    });
+    const targetData = await targetResponse.json().catch(() => ({}));
+    const broadcaster = targetData.data?.[0];
+    if (!targetResponse.ok || !broadcaster) throw new Error("The Twitch channel @" + profile.handle + " could not be found.");
+    const checkResponse = await fetch("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(broadcaster.id) + "&first=1", { headers, signal: AbortSignal.timeout(12000) });
+    const checkData = await checkResponse.json().catch(() => ({}));
+    if (!checkResponse.ok || typeof checkData.total !== "number") throw new Error("This Twitch account is not authorised to read @" + profile.handle + "'s followers. Sign in as that broadcaster or one of their moderators, and approve moderator:read:followers.");
+    socialStatistics.saveTwitchAuth(pending.guildId, pending.profileId, {
+      accessToken: tokenData.access_token, refreshToken: tokenData.refresh_token,
+      expiresAt: Date.now() + Number(tokenData.expires_in || 0) * 1000,
+      authorisedUserId: identity.id, authorisedLogin: identity.login,
+      broadcasterId: broadcaster.id, broadcasterLogin: broadcaster.login
+    });
+    const destination = "/?guildId=" + encodeURIComponent(pending.guildId);
+    return res.send("<!doctype html><html><head><meta charset=\"utf-8\"><title>Twitch connected</title><style>body{background:#100d19;color:#fff;font:16px Arial;display:grid;place-items:center;min-height:100vh;margin:0}.box{max-width:520px;padding:32px;border:1px solid #51416f;border-radius:16px;background:#1b1726}a{color:#b99aff}</style></head><body><main class=\"box\"><h1>Twitch connected</h1><p>@" + String(profile.handle).replace(/[&<>"]/g, "") + " follower access was authorised successfully.</p><p><a href=\"" + destination + "\">Return to SpideyBot dashboard</a></p></main></body></html>");
+  } catch (error) {
+    console.error("[twitch-oauth] callback failed:", error.message);
+    return res.status(400).send("Twitch could not authorise this counter: " + String(error.message || "Unknown error").replace(/[&<>"]/g, "") + " Return to Social Statistics and try again.");
+  }
+});
+
 app.get("/api/dashboard/social-statistics", (req, res) => {
   if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
   const guildId = String(req.query.guildId || "");
