@@ -24,8 +24,8 @@ function persist() {
     await fs.promises.rename(temp, filePath);
   }).catch(error => console.error("[social-statistics] Could not persist profiles:", error.message));
 }
-const PLATFORMS = ["twitch", "youtube", "reddit", "instagram", "tiktok", "x", "kick"];
-const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", reddit: "Reddit", instagram: "Instagram", tiktok: "TikTok", x: "X", kick: "Kick" };
+const PLATFORMS = ["twitch", "youtube", "kick"];
+const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 function getProfiles(guildId) {
   if (!Array.isArray(state.guilds[guildId])) state.guilds[guildId] = [];
   return state.guilds[guildId];
