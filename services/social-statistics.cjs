@@ -24,6 +24,40 @@ function persist() {
     await fs.promises.rename(temp, filePath);
   }).catch(error => console.error("[social-statistics] Could not persist profiles:", error.message));
 }
+
+const crypto = require("crypto");
+function encryptionKey() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be configured before Twitch authorisation can be stored securely.");
+  return crypto.scryptSync(secret, "spideybot-twitch-oauth-v1", 32);
+}
+function encryptAuth(value) {
+  const iv = crypto.randomBytes(12), cipher = crypto.createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  return { iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: encrypted.toString("base64") };
+}
+function decryptAuth(value) {
+  if (!value) return null;
+  const decipher = crypto.createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(value.iv, "base64"));
+  decipher.setAuthTag(Buffer.from(value.tag, "base64"));
+  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(value.data, "base64")), decipher.final()]).toString("utf8"));
+}
+function getProfile(guildId, profileId) {
+  return getProfiles(String(guildId)).find(item => item.id === String(profileId)) || null;
+}
+function saveTwitchAuth(guildId, profileId, auth) {
+  const profile = getProfile(guildId, profileId);
+  if (!profile || profile.platform !== "twitch") throw new Error("Twitch counter not found.");
+  profile.twitchAuth = encryptAuth(auth);
+  persist();
+  return true;
+}
+function getTwitchAuth(guildId, profileId) {
+  const profile = getProfile(guildId, profileId);
+  return profile?.twitchAuth ? decryptAuth(profile.twitchAuth) : null;
+}
+function isTwitchAuthorised(profile) { return Boolean(profile?.twitchAuth); }
+
 const PLATFORMS = ["twitch", "youtube", "kick"];
 const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 const METRIC_OPTIONS = {
@@ -38,7 +72,7 @@ function getProfiles(guildId) {
   return state.guilds[guildId];
 }
 function list(guildId) {
-  return getProfiles(String(guildId)).map(item => ({ ...item, metrics: item.metrics ? { ...item.metrics } : null }));
+  return getProfiles(String(guildId)).map(item => { const { twitchAuth, ...safe } = item; return { ...safe, twitchAuthorised: Boolean(twitchAuth), metrics: item.metrics ? { ...item.metrics } : null }; });
 }
 function add(guildId, platform, handle, metric, label, tier) {
  platform=String(platform||"").toLowerCase(); handle=String(handle||"").trim().replace(/^@/,""); metric=String(metric||"").toLowerCase(); label=String(label||"").trim();
@@ -114,14 +148,24 @@ async function twitch(profile) {
   const metrics = { displayName: user.display_name || profile.handle, live: Boolean(stream), viewers: stream ? Number(stream.viewer_count || 0) : 0, url: "https://twitch.tv/" + user.login };
   // Twitch follower totals require a broadcaster/moderator user token with moderator:read:followers.
   // App tokens continue to serve public live status and viewer counters.
-  if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID) {
+  if (profile.twitchAuth) {
     try {
+      let auth = decryptAuth(profile.twitchAuth);
+      if (!auth.accessToken || Number(auth.expiresAt || 0) <= Date.now() + 60000) {
+        const refreshed = await requestJson("https://id.twitch.tv/oauth2/token", {
+          method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID, client_secret: process.env.TWITCH_CLIENT_SECRET, grant_type: "refresh_token", refresh_token: auth.refreshToken })
+        });
+        auth = { ...auth, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token || auth.refreshToken, expiresAt: Date.now() + Number(refreshed.expires_in || 0) * 1000 };
+        profile.twitchAuth = encryptAuth(auth);
+      }
       const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", {
-        headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.TWITCH_USER_ACCESS_TOKEN }
+        headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + auth.accessToken }
       });
       metrics.followers = Number(followerData.total || 0);
+      metrics.authorisedAs = auth.authorisedLogin || "Twitch account";
     } catch (error) {
-      metrics.followersUnavailable = "Twitch rejected follower access. The configured user token must include moderator:read:followers and belong to this channel's broadcaster or a moderator.";
+      metrics.followersUnavailable = "Twitch authorisation expired or lacks access. Reconnect the broadcaster or an authorised moderator.";
     }
   } else {
     metrics.followersUnavailable = "Connect the broadcaster's Twitch account (or an authorised moderator account) with moderator:read:followers to retrieve followers.";
@@ -185,4 +229,4 @@ async function refresh(guildId) {
   persist();
   return results;
 }
-module.exports = { PLATFORMS, PLATFORM_LABELS, METRIC_OPTIONS, getCounterLimit, list, add, remove, refresh };
+module.exports = { PLATFORMS, PLATFORM_LABELS, METRIC_OPTIONS, getCounterLimit, list, add, remove, refresh, getProfile, saveTwitchAuth, getTwitchAuth, isTwitchAuthorised };
