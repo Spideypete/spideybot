@@ -8,11 +8,11 @@ Administrators select a platform, enter a creator/channel username, choose one s
 
 | Platform | Counters |
 | --- | --- |
-| Twitch | Live status, live viewers |
+| Twitch | Followers (with broadcaster/moderator authorisation), live status, live viewers |
 | YouTube | Subscribers, total views, video count |
 | Kick | Followers, live status, live viewers |
 
-Twitch follower totals are not offered yet. Twitch requires a broadcaster-authorised user token with the follower-read permission; app credentials alone cannot retrieve follower totals for arbitrary streamers. This does not prevent Twitch live-status or live-viewer counters.
+Twitch follower counters can be created like other counters. To populate the follower total, configure TWITCH_USER_ACCESS_TOKEN and TWITCH_USER_ID for a broadcaster-authorised Twitch user token with the moderator:read:followers scope. The token's user must be the broadcaster or a moderator of the tracked channel. One configured token only authorises channels where that account has the required role. App credentials continue to provide live status and live-viewer data for public channels.
 
 ## Railway credentials
 
