@@ -27,7 +27,7 @@ function persist() {
 const PLATFORMS = ["twitch", "youtube", "kick"];
 const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 const METRIC_OPTIONS = {
- twitch: [{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}],
+ twitch: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}],
  youtube: [{id:"followers",label:"Subscribers"},{id:"views",label:"Total views"},{id:"videos",label:"Video count"}],
  kick: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
 };
@@ -112,6 +112,24 @@ async function twitch(profile) {
   const streamData = await requestJson("https://api.twitch.tv/helix/streams?user_id=" + encodeURIComponent(user.id), { headers });
   const stream = streamData.data?.[0] || null;
   const metrics = { displayName: user.display_name || profile.handle, live: Boolean(stream), viewers: stream ? Number(stream.viewer_count || 0) : 0, url: "https://twitch.tv/" + user.login };
+  // Twitch follower totals require a broadcaster/moderator user token with moderator:read:followers.
+  // App tokens continue to serve public live status and viewer counters.
+  if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID) {
+    if (String(process.env.TWITCH_USER_ID) === String(user.id)) {
+      try {
+        const followerData = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", {
+          headers: { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.TWITCH_USER_ACCESS_TOKEN }
+        });
+        metrics.followers = Number(followerData.total || 0);
+      } catch (error) {
+        metrics.followersUnavailable = "Twitch follower access needs a valid broadcaster-authorised user token with moderator:read:followers.";
+      }
+    } else {
+      metrics.followersUnavailable = "The configured Twitch user token belongs to a different account. The broadcaster or one of their moderators must authorise follower access.";
+    }
+  } else {
+    metrics.followersUnavailable = "Connect the broadcaster's Twitch account (or an authorised moderator account) with moderator:read:followers to retrieve followers.";
+  }
   return metrics;
 }
 async function instagram(profile) {
