@@ -9516,6 +9516,7 @@ app.get("/auth/twitch/callback", async (req, res) => {
       authorisedUserId: identity.id, authorisedLogin: identity.login,
       broadcasterId: broadcaster.id, broadcasterLogin: broadcaster.login
     });
+    await socialStatistics.refreshProfile(pending.guildId,pending.profileId,client);
     const destination = "/?guildId=" + encodeURIComponent(pending.guildId);
     return res.send("<!doctype html><html><head><meta charset=\"utf-8\"><title>Twitch connected</title><style>body{background:#100d19;color:#fff;font:16px Arial;display:grid;place-items:center;min-height:100vh;margin:0}.box{max-width:520px;padding:32px;border:1px solid #51416f;border-radius:16px;background:#1b1726}a{color:#b99aff}</style></head><body><main class=\"box\"><h1>Twitch connected</h1><p>@" + String(profile.handle).replace(/[&<>"]/g, "") + " follower access was authorised successfully.</p><p><a href=\"" + destination + "\">Return to SpideyBot dashboard</a></p></main></body></html>");
   } catch (error) {
