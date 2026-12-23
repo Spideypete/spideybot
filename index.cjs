@@ -25,6 +25,7 @@ const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const serverStatistics = require("./services/server-statistics.cjs");
 const serverStatChannels = require("./services/server-stat-channels.cjs");
+const socialStatistics = require("./services/social-statistics.cjs");
 const automationRuntime = require("./src/features/automation/automation.service.cjs");
 require("dotenv").config();
 console.log("[DEBUG] Dotenv loaded, env vars:");
@@ -9447,6 +9448,39 @@ app.get("/api/dashboard/active-members", (req, res) => {
     active,
     labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
   });
+});
+
+app.get("/api/dashboard/social-statistics", (req, res) => {
+  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+  const guildId = String(req.query.guildId || "");
+  if (!guildId) return res.status(400).json({ error: "Missing guildId" });
+  if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  return res.json({ profiles: socialStatistics.list(guildId), platforms: socialStatistics.PLATFORMS.map(id => ({ id, name: socialStatistics.PLATFORM_LABELS[id] })) });
+});
+
+app.post("/api/dashboard/social-statistics", async (req, res) => {
+  if (!req.session.authenticated) return res.status(401).json({ error: "Not authenticated" });
+  const guildId = String(req.body?.guildId || "");
+  if (!guildId) return res.status(400).json({ error: "Missing guildId" });
+  if (!(req.session.guilds || []).some(g => String(g.id) === guildId)) return res.status(403).json({ error: "You do not have administrator access to this server" });
+  try {
+    const action = String(req.body?.action || "");
+    if (action === "add") {
+      const profile = socialStatistics.add(guildId, req.body?.platform, req.body?.handle);
+      return res.status(201).json({ success: true, profile, profiles: socialStatistics.list(guildId) });
+    }
+    if (action === "remove") {
+      if (!socialStatistics.remove(guildId, String(req.body?.profileId || ""))) return res.status(404).json({ error: "Social profile not found" });
+      return res.json({ success: true, profiles: socialStatistics.list(guildId) });
+    }
+    if (action === "refresh") {
+      const profiles = await socialStatistics.refresh(guildId);
+      return res.json({ success: true, profiles });
+    }
+    return res.status(400).json({ error: "Choose add, remove, or refresh." });
+  } catch (error) {
+    return res.status(400).json({ error: error.message || "Could not update social statistics." });
+  }
 });
 
 app.get("/api/dashboard/statistics", (req, res) => {

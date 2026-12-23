@@ -1551,6 +1551,63 @@ async function renderStatistics(id){
     catch(error){alert('Could not remove live counter: '+(error.message||String(error)));button.disabled=false;}
   }));
 
+
+  // Social platform statistics are fetched from each provider's official API.
+  const socialData = await api('/api/dashboard/social-statistics?guildId='+encodeURIComponent(id));
+  const platformOptions = (socialData.platforms||[]).map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('');
+  const metricLabels = { followers:'Followers / subscribers', views:'Total views', videos:'Videos', active:'Active now', live:'Live status', viewers:'Live viewers', likes:'Likes', posts:'Posts', following:'Following' };
+  const renderSocialProfiles = profiles => (profiles||[]).map(profile=>{
+    const metrics=profile.metrics||{};
+    const rows=Object.entries(metrics).filter(([key,value])=>key!=='displayName'&&key!=='url'&&key!=='followersUnavailable'&&value!==undefined&&value!==null).map(([key,value])=>{
+      const shown=typeof value==='boolean'?(value?'Live':'Offline'):typeof value==='number'?Number(value).toLocaleString():String(value);
+      return '<span class="plan-card-detail"><strong>'+esc(metricLabels[key]||key)+':</strong> '+esc(shown)+'</span>';
+    }).join('');
+    const status=profile.status==='connected'?'Connected':profile.status==='error'?'Needs attention':'Not checked yet';
+    const tone=profile.status==='connected'?'#36a779':profile.status==='error'?'#d18b45':'var(--muted)';
+    return '<article class="activity-row" style="align-items:flex-start"><div class="activity-main"><strong>'+esc(profile.metrics?.displayName||profile.handle)+' · '+esc(profile.platform.toUpperCase())+'</strong><span style="color:'+tone+'">'+esc(status)+(profile.lastChecked?' · checked '+esc(new Date(profile.lastChecked).toLocaleString()):'')+'</span><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin-top:8px">'+(rows||'<span class="muted">No verified metrics available yet.</span>')+'</div>'+(profile.error?'<p class="muted" style="margin-top:7px">'+esc(profile.error)+'</p>':'')+'</div><div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" class="select" data-refresh-social>Refresh</button><button type="button" class="select" data-remove-social="'+esc(profile.id)+'">Remove</button></div></article>';
+  }).join('');
+  const socialPanel='<div class="card panel section statistics-essential-card" id="socialStatisticsPanel"><div class="panel-head"><div><div class="panel-title">Social platform statistics</div><div class="panel-sub">Connect Twitch, YouTube, Reddit, Instagram, TikTok, X and Kick profiles. Values come from platform APIs; unavailable permissions are shown clearly.</div></div><button type="button" class="select" id="refreshAllSocial">Refresh all</button></div><div class="panel-section"><div class="stat-counter-form"><label class="field">Platform<select id="socialPlatform">'+platformOptions+'</select></label><label class="field">Account / channel / subreddit<input id="socialHandle" maxlength="200" placeholder="e.g. channel handle or subreddit name"></label></div><div class="panel-actions"><button type="button" class="select" id="addSocialProfile">Add social profile</button></div></div><div class="panel-section"><h3>Connected profiles ('+(socialData.profiles||[]).length+'/20)</h3><div class="activity" id="socialProfilesList">'+(renderSocialProfiles(socialData.profiles)||'<p class="muted">No social profiles added yet. Add one above to begin.</p>')+'</div></div><p class="muted" style="margin-top:12px">Provider API credentials are configured privately in Railway Variables. A profile with missing credentials or permissions will show an explanation rather than a made-up number. Some platforms restrict which public metrics they expose.</p></div>';
+  body.insertAdjacentHTML('beforeend',socialPanel);
+  const profilesHost=document.getElementById('socialProfilesList');
+  const refreshSocial=async()=>{
+    const button=document.getElementById('refreshAllSocial');
+    if(button){button.disabled=true;button.textContent='Refreshing…';}
+    try{
+      const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'refresh'})});
+      if(profilesHost)profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
+      wireSocialProfileButtons();
+    }catch(error){alert('Could not refresh social statistics: '+(error.message||String(error)));}
+    finally{if(button){button.disabled=false;button.textContent='Refresh all';}}
+  };
+  function wireSocialProfileButtons(){
+    profilesHost?.querySelectorAll('[data-refresh-social]').forEach(button=>button.addEventListener('click',refreshSocial));
+    profilesHost?.querySelectorAll('[data-remove-social]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      try{
+        const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'remove',profileId:button.dataset.removeSocial})});
+        profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
+        wireSocialProfileButtons();
+      }catch(error){alert('Could not remove social profile: '+(error.message||String(error)));button.disabled=false;}
+    }));
+  }
+  wireSocialProfileButtons();
+  document.getElementById('refreshAllSocial')?.addEventListener('click',refreshSocial);
+  document.getElementById('addSocialProfile')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;
+    const platform=document.getElementById('socialPlatform')?.value;
+    const handle=document.getElementById('socialHandle')?.value?.trim();
+    if(!handle){alert('Enter the social account, channel, or subreddit first.');return;}
+    button.disabled=true;button.textContent='Adding…';
+    try{
+      const result=await api('/api/dashboard/social-statistics',{method:'POST',body:JSON.stringify({guildId:id,action:'add',platform,handle})});
+      profilesHost.innerHTML=renderSocialProfiles(result.profiles)||'<p class="muted">No social profiles added yet.</p>';
+      document.getElementById('socialHandle').value='';
+      wireSocialProfileButtons();
+      await refreshSocial();
+    }catch(error){alert('Could not add social profile: '+(error.message||String(error)));}
+    finally{button.disabled=false;button.textContent='Add social profile';}
+  });
+
 }
 async function select(section){
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
