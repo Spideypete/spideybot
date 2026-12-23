@@ -89,7 +89,8 @@ async function reddit(profile) {
   }
   const headers = { "User-Agent": process.env.REDDIT_USER_AGENT || "SpideyBot/1.0 (social statistics)" };
   if (token) headers.Authorization = "Bearer " + token;
-  const data = await requestJson("https://oauth.reddit.com/r/" + encodeURIComponent(name) + "/about", { headers });
+  const redditUrl = (token ? "https://oauth.reddit.com/r/" : "https://www.reddit.com/r/") + encodeURIComponent(name) + (token ? "/about" : "/about.json");
+  const data = await requestJson(redditUrl, { headers });
   const sub = data.data;
   if (!sub) throw new Error("Reddit community was not found or is not accessible.");
   return { displayName: "r/" + (sub.display_name || name), followers: Number(sub.subscribers || 0), active: Number(sub.accounts_active || 0), url: "https://www.reddit.com/r/" + encodeURIComponent(name) };
