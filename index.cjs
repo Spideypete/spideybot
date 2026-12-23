@@ -10327,7 +10327,7 @@ app.post("/api/dashboard/stat-channel-counters", express.json(), async (req, res
     const metric = String(req.body?.metric || "");
     const label = String(req.body?.label || "").trim();
     const roleId = req.body?.roleId ? String(req.body.roleId) : null;
-    const allowedMetrics = new Set(["members", "humans", "bots", "channels", "online", "roleMembers"]);
+    const allowedMetrics = new Set(["members", "humans", "bots", "channels", "online", "boosters", "peakOnline", "roleMembers"]);
     if (!allowedMetrics.has(metric) || (!createChannel && !channelId)) return res.status(400).json({ error: "Choose a channel setup and valid counter type." });
     if (metric === "roleMembers" && (!roleId || !guild.roles.cache.has(roleId))) return res.status(400).json({ error: "Choose a valid server role for this counter." });
     let channel = null;
@@ -10336,7 +10336,7 @@ app.post("/api/dashboard/stat-channel-counters", express.json(), async (req, res
       const botMember = guild.members.me || await guild.members.fetch(client.user.id).catch(() => null);
       if (!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) return res.status(403).json({ error: "SPIDEY BOT needs Manage Channels permission to create a channel." });
       const role = metric === "roleMembers" ? guild.roles.cache.get(roleId) : null;
-      const baseName = role ? role.name : (label || ({members:"members",humans:"human-members",bots:"bot-accounts",channels:"server-channels",online:"online-members"}[metric] || "statistics"));
+      const baseName = role ? role.name : (label || ({members:"members",humans:"human-members",bots:"bot-accounts",channels:"server-channels",online:"online-members",boosters:"nitro-boosters",peakOnline:"peak-online"}[metric] || "statistics"));
       const safeName = String(baseName).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,90) || "statistics";
       channel = await guild.channels.create({ name: safeName, type: ChannelType.GuildVoice, reason: "SPIDEY BOT live statistics counter created from dashboard" });
       channelId = channel.id;
