@@ -1,0 +1,176 @@
+// Official-platform social statistics for the dashboard.
+// Credentials are read only from the hosting environment; never from browser input.
+const fs = require("fs");
+const path = require("path");
+
+const filePath = process.env.SPIDEY_SOCIAL_STATS_FILE ||
+  (fs.existsSync("/data") ? "/data/spidey-social-statistics.json" : path.join(__dirname, "..", "data", "spidey-social-statistics.json"));
+let state = { guilds: {} };
+try {
+  if (fs.existsSync(filePath)) {
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    if (parsed && parsed.guilds && typeof parsed.guilds === "object") state = parsed;
+  }
+} catch (error) {
+  console.error("[social-statistics] Could not load saved profiles:", error.message);
+}
+let writeQueue = Promise.resolve();
+function persist() {
+  const snapshot = JSON.stringify(state, null, 2);
+  writeQueue = writeQueue.then(async () => {
+    await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+    const temp = filePath + ".tmp";
+    await fs.promises.writeFile(temp, snapshot, "utf8");
+    await fs.promises.rename(temp, filePath);
+  }).catch(error => console.error("[social-statistics] Could not persist profiles:", error.message));
+}
+const PLATFORMS = ["twitch", "youtube", "reddit", "instagram", "tiktok", "x", "kick"];
+const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", reddit: "Reddit", instagram: "Instagram", tiktok: "TikTok", x: "X", kick: "Kick" };
+function getProfiles(guildId) {
+  if (!Array.isArray(state.guilds[guildId])) state.guilds[guildId] = [];
+  return state.guilds[guildId];
+}
+function list(guildId) {
+  return getProfiles(String(guildId)).map(item => ({ ...item, metrics: item.metrics ? { ...item.metrics } : null }));
+}
+function add(guildId, platform, handle) {
+  platform = String(platform || "").toLowerCase();
+  handle = String(handle || "").trim().replace(/^@/, "");
+  if (!PLATFORMS.includes(platform)) throw new Error("Choose a supported social platform.");
+  if (!handle || handle.length > 200) throw new Error("Enter a valid account, channel, or community name.");
+  const items = getProfiles(String(guildId));
+  if (items.some(item => item.platform === platform && item.handle.toLowerCase() === handle.toLowerCase())) {
+    throw new Error("That social profile is already connected to this server.");
+  }
+  if (items.length >= 20) throw new Error("A server can have up to 20 social profiles.");
+  const item = { id: require("crypto").randomUUID(), platform, handle, createdAt: new Date().toISOString(), lastChecked: null, status: "pending", metrics: null, error: null };
+  items.push(item); persist(); return { ...item };
+}
+function remove(guildId, profileId) {
+  const items = getProfiles(String(guildId));
+  const next = items.filter(item => item.id !== String(profileId));
+  if (next.length === items.length) return false;
+  state.guilds[String(guildId)] = next; persist(); return true;
+}
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { ...options, headers: { "Accept": "application/json", ...(options.headers || {}) }, signal: AbortSignal.timeout(12000) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body?.message || body?.error?.message || body?.error_description || ("Provider returned HTTP " + response.status));
+    error.status = response.status; throw error;
+  }
+  return body;
+}
+async function twitchToken() {
+  if (process.env.TWITCH_USER_ACCESS_TOKEN) return process.env.TWITCH_USER_ACCESS_TOKEN;
+  if (!process.env.TWITCH_CLIENT_ID || !process.env.TWITCH_CLIENT_SECRET) return null;
+  const body = new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID, client_secret: process.env.TWITCH_CLIENT_SECRET, grant_type: "client_credentials" });
+  const result = await requestJson("https://id.twitch.tv/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+  return result.access_token || null;
+}
+async function youtube(profile) {
+  if (!process.env.YOUTUBE_API_KEY) throw new Error("YouTube API is not connected. Add YOUTUBE_API_KEY in Railway Variables.");
+  const handle = profile.handle;
+  const params = new URLSearchParams({ part: "snippet,statistics", key: process.env.YOUTUBE_API_KEY, maxResults: "1" });
+  if (/^UC[a-zA-Z0-9_-]{20,}$/.test(handle)) params.set("id", handle);
+  else params.set("forHandle", handle.startsWith("@") ? handle : "@" + handle);
+  const data = await requestJson("https://www.googleapis.com/youtube/v3/channels?" + params);
+  const channel = data.items?.[0];
+  if (!channel) throw new Error("YouTube channel was not found. Use its @handle or channel ID.");
+  return { displayName: channel.snippet?.title || handle, followers: Number(channel.statistics?.subscriberCount || 0), views: Number(channel.statistics?.viewCount || 0), videos: Number(channel.statistics?.videoCount || 0), url: "https://www.youtube.com/channel/" + channel.id };
+}
+async function reddit(profile) {
+  const name = profile.handle.replace(/^r\//i, "");
+  let token = null;
+  if (process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET) {
+    const auth = Buffer.from(process.env.REDDIT_CLIENT_ID + ":" + process.env.REDDIT_CLIENT_SECRET).toString("base64");
+    const result = await requestJson("https://www.reddit.com/api/v1/access_token", { method: "POST", headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded", "User-Agent": process.env.REDDIT_USER_AGENT || "SpideyBot/1.0" }, body: new URLSearchParams({ grant_type: "client_credentials" }) });
+    token = result.access_token;
+  }
+  const headers = { "User-Agent": process.env.REDDIT_USER_AGENT || "SpideyBot/1.0 (social statistics)" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const data = await requestJson("https://oauth.reddit.com/r/" + encodeURIComponent(name) + "/about", { headers });
+  const sub = data.data;
+  if (!sub) throw new Error("Reddit community was not found or is not accessible.");
+  return { displayName: "r/" + (sub.display_name || name), followers: Number(sub.subscribers || 0), active: Number(sub.accounts_active || 0), url: "https://www.reddit.com/r/" + encodeURIComponent(name) };
+}
+async function twitch(profile) {
+  if (!process.env.TWITCH_CLIENT_ID) throw new Error("Twitch API is not connected. Add TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in Railway Variables.");
+  const token = await twitchToken();
+  if (!token) throw new Error("Twitch OAuth could not be authorised.");
+  const headers = { "Client-Id": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + token };
+  const userData = await requestJson("https://api.twitch.tv/helix/users?login=" + encodeURIComponent(profile.handle), { headers });
+  const user = userData.data?.[0];
+  if (!user) throw new Error("Twitch channel was not found.");
+  const streamData = await requestJson("https://api.twitch.tv/helix/streams?user_id=" + encodeURIComponent(user.id), { headers });
+  const stream = streamData.data?.[0] || null;
+  const metrics = { displayName: user.display_name || profile.handle, live: Boolean(stream), viewers: stream ? Number(stream.viewer_count || 0) : 0, url: "https://twitch.tv/" + user.login };
+  // Helix follower totals require a broadcaster/moderator user token with moderator:read:followers.
+  if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID === user.id) {
+    try {
+      const followers = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", { headers });
+      metrics.followers = Number(followers.total || 0);
+    } catch (error) { metrics.followersUnavailable = error.message; }
+  } else {
+    metrics.followersUnavailable = "Twitch requires the broadcaster's authorised user token with moderator:read:followers for follower totals.";
+  }
+  return metrics;
+}
+async function instagram(profile) {
+  if (!process.env.INSTAGRAM_ACCESS_TOKEN || !process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID) throw new Error("Instagram requires an authorised Professional account. Add INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_BUSINESS_ACCOUNT_ID in Railway Variables.");
+  const fields = "username,followers_count,media_count";
+  const data = await requestJson("https://graph.facebook.com/v22.0/" + encodeURIComponent(process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID) + "?" + new URLSearchParams({ fields, access_token: process.env.INSTAGRAM_ACCESS_TOKEN }));
+  if (profile.handle && data.username && data.username.toLowerCase() !== profile.handle.toLowerCase()) throw new Error("The connected Instagram account does not match @" + profile.handle + ".");
+  return { displayName: "@" + (data.username || profile.handle), followers: Number(data.followers_count || 0), posts: Number(data.media_count || 0), url: "https://www.instagram.com/" + (data.username || profile.handle) + "/" };
+}
+async function tiktok(profile) {
+  if (!process.env.TIKTOK_ACCESS_TOKEN) throw new Error("TikTok requires an authorised account and user.info.stats permission. Add TIKTOK_ACCESS_TOKEN in Railway Variables.");
+  const data = await requestJson("https://open.tiktokapis.com/v2/user/info/?fields=display_name,follower_count,following_count,likes_count,video_count", { headers: { Authorization: "Bearer " + process.env.TIKTOK_ACCESS_TOKEN } });
+  const user = data.data?.user;
+  if (!user) throw new Error("TikTok did not return an authorised profile.");
+  return { displayName: user.display_name || profile.handle, followers: Number(user.follower_count || 0), likes: Number(user.likes_count || 0), videos: Number(user.video_count || 0), url: "https://www.tiktok.com/@" + profile.handle };
+}
+async function xStats(profile) {
+  if (!process.env.X_BEARER_TOKEN) throw new Error("X API is not connected. Add X_BEARER_TOKEN in Railway Variables.");
+  const data = await requestJson("https://api.x.com/2/users/by/username/" + encodeURIComponent(profile.handle) + "?user.fields=public_metrics", { headers: { Authorization: "Bearer " + process.env.X_BEARER_TOKEN } });
+  const user = data.data;
+  if (!user) throw new Error("X account was not found.");
+  return { displayName: user.name || profile.handle, followers: Number(user.public_metrics?.followers_count || 0), posts: Number(user.public_metrics?.tweet_count || 0), url: "https://x.com/" + user.username };
+}
+async function kick(profile) {
+  if (!process.env.KICK_CLIENT_ID || !process.env.KICK_CLIENT_SECRET) throw new Error("Kick API is not connected. Add KICK_CLIENT_ID and KICK_CLIENT_SECRET in Railway Variables.");
+  const body = new URLSearchParams({ grant_type: "client_credentials", client_id: process.env.KICK_CLIENT_ID, client_secret: process.env.KICK_CLIENT_SECRET });
+  const tokenData = await requestJson("https://id.kick.com/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+  const data = await requestJson("https://api.kick.com/public/v1/channels?slug=" + encodeURIComponent(profile.handle), { headers: { Authorization: "Bearer " + tokenData.access_token } });
+  const channel = data.data?.[0];
+  if (!channel) throw new Error("Kick channel was not found.");
+  return { displayName: channel.streamer?.username || profile.handle, followers: Number(channel.followers_count || 0), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + profile.handle };
+}
+async function fetchMetrics(profile) {
+  switch (profile.platform) {
+    case "twitch": return twitch(profile);
+    case "youtube": return youtube(profile);
+    case "reddit": return reddit(profile);
+    case "instagram": return instagram(profile);
+    case "tiktok": return tiktok(profile);
+    case "x": return xStats(profile);
+    case "kick": return kick(profile);
+    default: throw new Error("No official API adapter is available for this platform.");
+  }
+}
+async function refresh(guildId) {
+  const profiles = getProfiles(String(guildId));
+  const results = [];
+  for (const profile of profiles) {
+    try {
+      const metrics = await fetchMetrics(profile);
+      profile.metrics = metrics; profile.status = "connected"; profile.error = metrics.followersUnavailable || null; profile.lastChecked = new Date().toISOString();
+    } catch (error) {
+      profile.status = "error"; profile.error = error.message || "Provider request failed"; profile.lastChecked = new Date().toISOString();
+    }
+    results.push({ ...profile, metrics: profile.metrics ? { ...profile.metrics } : null });
+  }
+  persist();
+  return results;
+}
+module.exports = { PLATFORMS, PLATFORM_LABELS, list, add, remove, refresh };
