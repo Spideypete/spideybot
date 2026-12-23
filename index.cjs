@@ -9544,7 +9544,7 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
       const gc=getGuildConfig(guildId),raw=String(gc.tier||"free").toLowerCase(),tier=raw!=="free"&&gc.tierEndDate&&Number(gc.tierEndDate)<=Date.now()?"free":(["premium","pro"].includes(raw)?raw:"free");
       const guild=client.guilds.cache.get(guildId);
       if(!guild) return res.status(404).json({error:"SPIDEY BOT is not connected to this server."});
-      const botMember=guild.members.me;
+      const botMember=guild.members.me || await guild.members.fetchMe().catch(()=>null);
       if(!botMember?.permissions?.has(PermissionFlagsBits.ManageChannels)) return res.status(403).json({error:"SPIDEY BOT needs Manage Channels permission to create and update social counter channels."});
       const profile=socialStatistics.add(guildId,req.body?.platform,req.body?.handle,req.body?.metric,req.body?.label,tier);
       let channel=null;
@@ -9556,7 +9556,7 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
         channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
         socialStatistics.setChannelId(guildId,profile.id,channel.id);
         const saved=socialStatistics.list(guildId).find(item=>item.id===profile.id);
-        return res.status(201).json({success:true,profile:{...saved,channelName:channel.name},profiles:socialStatistics.list(guildId).map(item=>({...item,channelName:item.channelId===channel.id?channel.name:null}))});
+        return res.status(201).json({success:true,profile:{...saved,channelName:channel.name},profiles:socialStatistics.list(guildId).map(item=>({...item,channelName:guild.channels.cache.get(item.channelId)?.name||null}))});
       } catch(error) {
         if(channel) await channel.delete("Cleanup after failed social counter setup").catch(()=>{});
         socialStatistics.remove(guildId,profile.id);
@@ -9570,7 +9570,8 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
         const channel=await client.guilds.cache.get(guildId)?.channels.fetch(profile.channelId).catch(()=>null);
         if(channel) await channel.delete("Social platform statistics counter removed").catch(error=>console.warn("[social-statistics] Could not delete counter channel:",error.message));
       }
-      return res.json({ success: true, profiles: socialStatistics.list(guildId) });
+      const guild=client.guilds.cache.get(guildId);
+      return res.json({ success: true, profiles: socialStatistics.list(guildId).map(item=>({...item,channelName:guild?.channels.cache.get(item.channelId)?.name||null})) });
     }
     if (action === "refresh") {
       const profiles = await socialStatistics.refresh(guildId,client);
