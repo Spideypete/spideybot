@@ -65,19 +65,12 @@ const PLATFORM_LABELS = { twitch: "Twitch", youtube: "YouTube", kick: "Kick" };
 const METRIC_OPTIONS = {
  twitch: [{id:"followers",label:"Followers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}],
  youtube: [{id:"followers",label:"Subscribers"},{id:"views",label:"Total views"},{id:"videos",label:"Video count"}],
- kick: [{id:"subscribers",label:"Active subscribers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
+ kick: [{id:"followers",label:"Followers"},{id:"subscribers",label:"Active subscribers"},{id:"live",label:"Live status"},{id:"viewers",label:"Live viewers"}]
 };
 const COUNTER_LIMITS = {free:0,premium:5,pro:10};
 function getCounterLimit(tier){return COUNTER_LIMITS[String(tier||"free").toLowerCase()]||0;}
 function getProfiles(guildId) {
   if (!Array.isArray(state.guilds[guildId])) state.guilds[guildId] = [];
-  // Migrate legacy Kick "followers" profiles to the official active-subscriber metric.
-  for (const profile of state.guilds[guildId]) {
-    if (profile.platform === "kick" && profile.metric === "followers") {
-      profile.metric = "subscribers";
-      profile.label = String(profile.label || profile.handle).replace(/\bfollowers\b/i, "Active subscribers");
-    }
-  }
   return state.guilds[guildId];
 }
 function list(guildId) {
@@ -212,7 +205,18 @@ async function kick(profile) {
   const channel = data.data?.[0];
   if (!channel) throw new Error("Kick channel was not found.");
   if (channel.active_subscribers_count == null || !Number.isFinite(Number(channel.active_subscribers_count))) throw new Error("Kick did not return an active subscriber total for this channel. Check that the Kick developer app has access to the official channel API.");
-  return { displayName: channel.slug || profile.handle, subscribers: Number(channel.active_subscribers_count), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + (channel.slug || profile.handle) };
+  const metrics = { displayName: channel.slug || profile.handle, subscribers: Number(channel.active_subscribers_count), live: Boolean(channel.stream?.is_live), viewers: Number(channel.stream?.viewer_count || 0), url: "https://kick.com/" + (channel.slug || profile.handle) };
+  if (profile.metric === "followers") {
+    // Kick's documented public API does not expose follower totals. This public
+    // website endpoint currently does; it is undocumented and may change.
+    const publicProfile = await requestJson("https://kick.com/api/v2/channels/" + encodeURIComponent(profile.handle));
+    const followerCount = publicProfile.followers_count ?? publicProfile.user?.followers_count ?? publicProfile.data?.followers_count;
+    if (followerCount == null || !Number.isFinite(Number(followerCount))) {
+      throw new Error("Kick did not return a public follower total for this channel. Its follower-count endpoint may be unavailable.");
+    }
+    metrics.followers = Number(followerCount);
+  }
+  return metrics;
 }
 async function fetchMetrics(profile) {
   switch (profile.platform) {
