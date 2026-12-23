@@ -9552,11 +9552,15 @@ app.post("/api/dashboard/social-statistics", async (req, res) => {
         const checked=await socialStatistics.refreshProfile(guildId,profile.id);
         if(checked.status!=="connected") throw new Error(checked.error||"The platform did not return this statistic.");
         const metricValue=checked.metrics?.[checked.metric];
-        const displayValue=typeof metricValue==="boolean"?(metricValue?"LIVE":"OFFLINE"):typeof metricValue==="number"?metricValue.toLocaleString("en-US"):String(metricValue??"Unavailable");
-        channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
-        socialStatistics.setChannelId(guildId,profile.id,channel.id);
+        const awaitingTwitchAuthorisation=checked.platform==="twitch"&&checked.metric==="followers"&&metricValue==null;
+        if(metricValue==null&&!awaitingTwitchAuthorisation) throw new Error(checked.metrics?.followersUnavailable||"The platform did not return the selected statistic.");
+        if(!awaitingTwitchAuthorisation) {
+          const displayValue=typeof metricValue==="boolean"?(metricValue?"LIVE":"OFFLINE"):typeof metricValue==="number"?metricValue.toLocaleString("en-US"):String(metricValue);
+          channel=await guild.channels.create({name:(checked.label+": "+displayValue).slice(0,100),type:ChannelType.GuildVoice,reason:"SPIDEY BOT social platform statistics counter"});
+          socialStatistics.setChannelId(guildId,profile.id,channel.id);
+        }
         const saved=socialStatistics.list(guildId).find(item=>item.id===profile.id);
-        return res.status(201).json({success:true,profile:{...saved,channelName:channel.name},profiles:socialStatistics.list(guildId).map(item=>({...item,channelName:guild.channels.cache.get(item.channelId)?.name||null}))});
+        return res.status(201).json({success:true,profile:{...saved,channelName:channel?.name||null},profiles:socialStatistics.list(guildId).map(item=>({...item,channelName:guild.channels.cache.get(item.channelId)?.name||null}))});
       } catch(error) {
         if(channel) await channel.delete("Cleanup after failed social counter setup").catch(()=>{});
         socialStatistics.remove(guildId,profile.id);
