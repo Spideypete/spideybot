@@ -50,7 +50,7 @@ async function ensure(guild) {
   const selectedRole = guild.roles.cache.get(settings.selectedRoleId);
   const overwrites = [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-    { id: selectedRole.id, allow: [PermissionFlagsBits.ViewChannel], deny: [PermissionFlagsBits.Connect, PermissionFlagsBits.MoveMembers] },
+    { id: selectedRole.id, allow: [PermissionFlagsBits.ViewChannel], deny: [PermissionFlagsBits.Connect, PermissionFlagsBits.MoveMembers, PermissionFlagsBits.ManageChannels] },
     { id: botMember.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels] }
   ];
   await category.permissionOverwrites.set(overwrites, "SPIDEY BOT Statistics category access");
@@ -82,7 +82,7 @@ function describe(guild) {
     categoryId: settings.categoryId,
     selectedRoleId: settings.selectedRoleId || settings.defaultRoleId,
     defaultRoleId: settings.defaultRoleId,
-    roles: guild.roles.cache.filter(role => role.id !== guild.id).map(role => ({ id: role.id, name: role.name }))
+    roles: guild.roles.cache.filter(role => role.id !== guild.id && !role.managed).map(role => ({ id: role.id, name: role.name }))
   };
 }
 module.exports = { ensure, syncChannel, configure, describe };
