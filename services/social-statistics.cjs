@@ -243,7 +243,9 @@ async function refreshProfile(guildId, profileId, client) {
     persist();
     return {...profile,metrics:profile.metrics?{...profile.metrics}:null};
   }
-  if(client) {
+  if(client && profile.metrics?.[profile.metric] == null) {
+    profile.channelError=profile.metrics?.followersUnavailable || "The provider did not return the selected statistic yet. Check its authorisation and API access.";
+  } else if(client) {
     try {
       const guild=client.guilds.cache.get(String(guildId));
       if(guild) {
