@@ -112,15 +112,6 @@ async function twitch(profile) {
   const streamData = await requestJson("https://api.twitch.tv/helix/streams?user_id=" + encodeURIComponent(user.id), { headers });
   const stream = streamData.data?.[0] || null;
   const metrics = { displayName: user.display_name || profile.handle, live: Boolean(stream), viewers: stream ? Number(stream.viewer_count || 0) : 0, url: "https://twitch.tv/" + user.login };
-  // Helix follower totals require a broadcaster/moderator user token with moderator:read:followers.
-  if (process.env.TWITCH_USER_ACCESS_TOKEN && process.env.TWITCH_USER_ID === user.id) {
-    try {
-      const followers = await requestJson("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + encodeURIComponent(user.id) + "&first=1", { headers });
-      metrics.followers = Number(followers.total || 0);
-    } catch (error) { metrics.followersUnavailable = error.message; }
-  } else {
-    metrics.followersUnavailable = "Twitch requires the broadcaster's authorised user token with moderator:read:followers for follower totals.";
-  }
   return metrics;
 }
 async function instagram(profile) {
@@ -171,7 +162,7 @@ async function refresh(guildId) {
   for (const profile of profiles) {
     try {
       const metrics = await fetchMetrics(profile);
-      profile.metrics = metrics; profile.status = "connected"; profile.error = metrics.followersUnavailable || null; profile.lastChecked = new Date().toISOString();
+      profile.metrics = metrics; profile.status = "connected"; profile.error = null; profile.lastChecked = new Date().toISOString();
     } catch (error) {
       profile.status = "error"; profile.error = error.message || "Provider request failed"; profile.lastChecked = new Date().toISOString();
     }
