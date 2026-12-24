@@ -9862,10 +9862,16 @@ app.get("/api/bot-manager/:guildId/members", async (req, res) => {
     if (!access.ok) return res.status(access.status).json({ error: access.error });
     const query = String(req.query.q || "").trim().toLowerCase();
     if (query.length < 2) return res.json({ members: [] });
-    await guild.members.fetch().catch(() => {});
-    const members = guild.members.cache.filter(member =>
-      !member.user.bot && (member.user.username.toLowerCase().includes(query) || member.displayName.toLowerCase().includes(query) || member.id.includes(query))
-    ).first(20).map(member => ({ id: member.id, username: member.user.username, displayName: member.displayName, avatar: member.user.displayAvatarURL({ extension: "png", size: 64 }) }));
+    let matches;
+    try {
+      // Use Discord's targeted member-search endpoint instead of downloading every
+      // member in the server for each keystroke.
+      matches = await guild.members.search({ query, limit: 20 });
+    } catch (searchError) {
+      console.error('[Bot Manager] targeted member search failed:', searchError);
+      return res.status(503).json({ error: 'Discord member search is unavailable. Enable Server Members Intent for SpideyBot in the Discord Developer Portal, then restart the bot.' });
+    }
+    const members = matches.filter(member => !member.user.bot).map(member => ({ id: member.id, username: member.user.username, displayName: member.displayName, avatar: member.user.displayAvatarURL({ extension: "png", size: 64 }) }));
     return res.json({ members });
   } catch (error) {
     console.error("[Bot Manager] member search failed:", error);
