@@ -11,7 +11,6 @@ function getMemberCacheKey(guildId, userId) {
 async function handleMessageCreate(message) {
   if (message.author.bot) return;
   if (!message.guild) return;
-  if (message.content.startsWith('/')) return;
 
   const guildId = message.guild.id;
   const userId = message.author.id;
@@ -24,19 +23,8 @@ async function handleMessageCreate(message) {
     const xpGain = Math.max(0, Number(config.xpPerMessage ?? 15));
     if (xpGain > 0) leveledResult = levelsService.addXp(guildId, userId, xpGain);
   }
-  // Bonus XP is awarded once per eligible message and capped to discourage emoji spam.
-  if (config.emojiXpEnabled === true && message.content) {
-    const unicodeEmojiCount = (message.content.match(/\p{Extended_Pictographic}/gu) || []).length;
-    const customEmojiCount = (message.content.match(/<a?:[A-Za-z0-9_]+:\d+>/g) || []).length;
-    const emojiCount = Math.min(20, unicodeEmojiCount + customEmojiCount);
-    const perEmoji = Math.max(0, Number(config.emojiXpPerMessage ?? 2));
-    const cap = Math.max(0, Number(config.maxEmojiXpPerMessage ?? 6));
-    const bonusXp = Math.min(cap, emojiCount * perEmoji);
-    if (bonusXp > 0) {
-      const bonusResult = levelsService.addXp(guildId, userId, bonusXp);
-      if (bonusResult.leveledUp) leveledResult = bonusResult;
-    }
-  }
+  // Emoji bonus XP requires message text and is unavailable without Message Content.
+  // Standard per-message XP remains metadata-based and continues to work.
   if (leveledResult?.leveledUp) await handleLevelUp(message.guild, message.member, leveledResult.level, config);
 }
 

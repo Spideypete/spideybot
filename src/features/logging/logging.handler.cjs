@@ -10,7 +10,7 @@ async function handleMessageDelete(message) {
 
 async function handleMessageUpdate(oldMessage, newMessage) {
   if (!newMessage.guild || newMessage.author?.bot) return;
-  if (oldMessage.content === newMessage.content) return;
+  // Log the update event even when Discord withholds message text.
   await service.logMessageEdit(newMessage.guild, oldMessage, newMessage);
 }
 
