@@ -1,0 +1,4 @@
+app/google-services.json
+app/release/
+*.jks
+*.keystore
