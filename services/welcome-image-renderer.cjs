@@ -19,8 +19,8 @@ const DEFAULT_TEMPLATE = Object.freeze({
   layers: [
     { id: 'accent-a', type: 'rect', x: 257, y: 257, width: 430, height: 430, radius: 48, fill: '#168acb', opacity: 0.9 },
     { id: 'accent-b', type: 'rect', x: 703, y: 297, width: 430, height: 430, radius: 48, fill: '#10b9bd', opacity: 0.9 },
-    { id: 'card', type: 'rect', x: 112, y: 70, width: 736, height: 400, radius: 42, fill: '#22252c', opacity: 1 },
-    { id: 'avatar', type: 'avatar', x: 410, y: 132, width: 140, height: 140, radius: 70, opacity: 1 },
+    { id: 'card', type: 'rect', x: 480, y: 270, width: 736, height: 400, radius: 42, fill: '#22252c', opacity: 1 },
+    { id: 'avatar', type: 'avatar', x: 480, y: 202, width: 140, height: 140, radius: 70, opacity: 1 },
     { id: 'heading', type: 'text', x: 480, y: 340, width: 700, height: 64, text: 'Welcome, {username}!', fontSize: 42, fontFamily: 'Arial', fontWeight: '700', color: '#ffffff', align: 'center', opacity: 1 },
     { id: 'subheading', type: 'text', x: 480, y: 398, width: 700, height: 38, text: 'to {server}', fontSize: 25, fontFamily: 'Arial', fontWeight: '500', color: '#e2e6f0', align: 'center', opacity: 1 },
     { id: 'count', type: 'text', x: 480, y: 438, width: 700, height: 24, text: 'MEMBER #{membercount}', fontSize: 16, fontFamily: 'Arial', fontWeight: '600', color: '#aeb7ca', align: 'center', opacity: 1 }
@@ -216,24 +216,34 @@ async function renderWelcomeImage(inputTemplate, member, guild, mode = 'welcome'
       const image = assertImageDimensions(await loadImage(imageBuffer));
       ctx.drawImage(image, x, y, layer.width, layer.height);
     } else if (layer.type === 'text') {
-      const text = replaceTokens(layer.text, member, guild, mode);
-      ctx.fillStyle = layer.color;
-      ctx.font = layer.fontWeight + ' ' + layer.fontSize + 'px "' + layer.fontFamily + '"';
-      ctx.textAlign = layer.align;
-      ctx.textBaseline = 'middle';
-      const tx = layer.align === 'left' ? x : layer.align === 'right' ? x + layer.width : layer.x;
-      const words = text.split(/\s+/);
-      const lines = [];
-      let line = '';
-      for (const word of words) {
-        const candidate = line ? line + ' ' + word : word;
-        if (line && ctx.measureText(candidate).width > layer.width) {
-          lines.push(line); line = word;
-        } else line = candidate;
+      const text = replaceTokens(layer.text, member, guild, mode).trim();
+      if (text) {
+        // Keep configured text readable in the final PNG. The browser preview
+        // and native renderer use different canvas implementations; avoid a
+        // font string that some native builds silently reject.
+        ctx.globalAlpha = Math.max(layer.opacity, 0.85);
+        ctx.fillStyle = layer.color || '#ffffff';
+        ctx.font = layer.fontWeight + ' ' + layer.fontSize + 'px ' + layer.fontFamily;
+        ctx.textAlign = layer.align;
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        ctx.shadowBlur = Math.max(2, Math.round(layer.fontSize * 0.12));
+        ctx.shadowOffsetY = 1;
+        const tx = layer.align === 'left' ? x : layer.align === 'right' ? x + layer.width : layer.x;
+        const words = text.split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (const word of words) {
+          const candidate = line ? line + ' ' + word : word;
+          if (line && ctx.measureText(candidate).width > layer.width) {
+            lines.push(line); line = word;
+          } else line = candidate;
+        }
+        if (line) lines.push(line);
+        const visibleLines = lines.slice(0, 4);
+        const lineHeight = layer.fontSize * 1.2;
+        visibleLines.forEach((entry, i) => ctx.fillText(entry, tx, layer.y + (i - (visibleLines.length - 1) / 2) * lineHeight, layer.width));
       }
-      if (line) lines.push(line);
-      const lineHeight = layer.fontSize * 1.2;
-      lines.slice(0, 4).forEach((entry, i) => ctx.fillText(entry, tx, layer.y + (i - (Math.min(lines.length, 4) - 1) / 2) * lineHeight, layer.width));
     }
     ctx.restore();
   }
