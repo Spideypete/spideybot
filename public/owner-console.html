@@ -363,9 +363,281 @@ window.addEventListener('unhandledrejection',function(event){
      $('refAttributionCount').textContent=a.length;
      $('refRedemptionCount').textContent=r.filter(x=>x.status==='pending').length;
      $('referralPendingBadge').textContent=pending?' · '+pending:'';
-     list.innerHTML=p.length?p.map(x=>{const st=String(x.status||'pending').toLowerCase(),statusClass=st==='approved'?'ref-status-approved':st==='rejected'?'ref-status-rejected':st==='suspended'?'ref-status-suspended':'ref-status-pending',actions=st==='approved'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>':st==='rejected'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button>':st==='suspended'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>':'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>';return '<article class="activity-row referral-partner-row"><div class="referral-partner-main"><strong>'+escapeHtml(x.serverName)+' · '+escapeHtml(x.code)+'</strong><span class="ref-status '+statusClass+'">'+escapeHtml(st.toUpperCase())+'</span></div><small>Owner '+escapeHtml(x.ownerName||x.userId)+' ('+escapeHtml(x.userId)+') · Server '+escapeHtml(x.guildId)+'<br>Earned 
+     list.innerHTML=p.length?p.map(x=>{
+       const st=String(x.status||'pending').toLowerCase();
+       const statusClass=st==='approved'?'ref-status-approved':st==='rejected'?'ref-status-rejected':st==='suspended'?'ref-status-suspended':'ref-status-pending';
+       const actions=st==='approved'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>':st==='rejected'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button>':st==='suspended'?'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>':'<button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button>';
+       return '<article class="activity-row referral-partner-row"><div class="referral-partner-main"><strong>'+escapeHtml(x.serverName)+' · '+escapeHtml(x.code)+'</strong><span class="ref-status '+statusClass+'">'+escapeHtml(st.toUpperCase())+'</span></div><small>Owner '+escapeHtml(x.ownerName||x.userId)+' ('+escapeHtml(x.userId)+') · Server '+escapeHtml(x.guildId)+'<br>Earned 
      attrs.innerHTML=a.length?a.map(x=>'<article class="activity-row"><strong>'+escapeHtml(x.referredServerName)+' used '+escapeHtml(x.partnerCode)+'</strong><small>Partner '+escapeHtml(x.partnerGuildId)+' · Referred server '+escapeHtml(x.referredGuildId)+' · $0.10 · '+escapeHtml(date(x.referredAt))+'</small></article>').join(''):'<div class="empty">No attributed servers yet.</div>';
-     reds.innerHTML=r.length?r.map(x=>'<article class="activity-row"><strong>$'+(Number(x.cents||0)/100).toFixed(2)+' · '+escapeHtml(x.type)+' · '+escapeHtml(x.status)+'</strong><small>Code '+escapeHtml(x.code)+' · Server '+escapeHtml(x.partnerGuildId)+' · '+escapeHtml(x.details||'')+'<br>'+escapeHtml(date(x.createdAt))+'</small><div class="support-detail-tools"><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="approved">Approve & debit</button><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="rejected">Reject</button></div></article>').join(''):'<div class="empty">No redemption requests yet.</div>';
+     reds.innerHTML=r.length?r.map(x=>'<article class="activity-row"><strong></script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html>+(Number(x.cents||0)/100).toFixed(2)+' · '+escapeHtml(x.type)+' · '+escapeHtml(x.status)+'</strong><small>Code '+escapeHtml(x.code)+' · Server '+escapeHtml(x.partnerGuildId)+' · '+escapeHtml(x.details||'')+'<br>'+escapeHtml(date(x.createdAt))+'</small><div class="support-detail-tools"><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="approved">Approve & debit</button><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="rejected">Reject</button></div></article>').join(''):'<div class="empty">No redemption requests yet.</div>';
+     list.querySelectorAll('[data-rp]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/partners/'+encodeURIComponent(btn.dataset.rp),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rs})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+     reds.querySelectorAll('[data-rr]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/redemptions/'+encodeURIComponent(btn.dataset.rr),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rstatus})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+   }catch(e){list.innerHTML='<div class="empty">'+escapeHtml(e.message||'Could not load referral data.')+'</div>';}
+ }
+ async function loadData(){
+   $('refreshBtn').disabled=true;
+   setStatus('pageStatus','Loading live Discord server and subscription data…');
+   try{
+     const data=await api('/api/owner/stats');
+     servers=Array.isArray(data.servers)?data.servers:[];
+     purchases=Array.isArray(data.purchases)?data.purchases:[];
+     $('totalServers').textContent=Number(data.totalServers||0).toLocaleString();
+     $('freeServers').textContent=Number(data.freeCount||0).toLocaleString();
+     $('premiumServers').textContent=Number(data.premiumCount||0).toLocaleString();
+     $('proServers').textContent=Number(data.proCount||0).toLocaleString();
+     renderPicker();renderServers();renderPurchases();
+     if(activeOwnerTab==='marketplace')loadMarketplaceGiftOptions();
+     if(selectedId&&servers.some(s=>s.id===selectedId)) selectServer(selectedId);
+     setStatus('pageStatus','Live data updated '+new Date(data.generatedAt||Date.now()).toLocaleTimeString(),'success');
+   }catch(err){setStatus('pageStatus',err.message,'error');$('serverList').innerHTML='<div class="empty">'+escapeHtml(err.message)+'</div>';}
+   finally{$('refreshBtn').disabled=false;}
+ }
+ async function saveTier(){
+   if(!selectedId){setStatus('editorStatus','Choose a server first.','error');return;}
+   const tier=document.querySelector('input[name="tier"]:checked')?.value||'free';
+   const duration= $('lifetime').checked || tier==='free' ? 0 : Number($('durationMonths').value);
+   if(tier!=='free'&&duration!==0&&(!Number.isInteger(duration)||duration<1||duration>1200)){setStatus('editorStatus','Enter a whole duration between 1 and 1,200 months, or select lifetime.','error');return;}
+   const btn=$('saveTierBtn');btn.disabled=true;btn.textContent='Saving…';
+   try{
+     await api('/api/owner/tier',{method:'POST',body:JSON.stringify({guildId:selectedId,tier,durationMonths:duration,reason:$('grantReason').value.trim()})});
+     // Notify any open main-dashboard tab so its navigation, limits and locked panels refresh immediately.
+     localStorage.setItem('spidey-plan-updated',JSON.stringify({guildId:selectedId,tier,updatedAt:Date.now()}));
+     setStatus('editorStatus',tier==='free'?'Server moved to Free.':tier.toUpperCase()+' granted '+(duration===0?'for lifetime.':'for '+duration+' month(s).'),'success');
+     await loadData();selectServer(selectedId);
+   }catch(err){setStatus('editorStatus',err.message,'error');}
+   finally{btn.disabled=false;btn.textContent='Save plan changes';}
+ }
+ $('refreshBtn').addEventListener('click',()=>{loadData();if(activeOwnerTab==='support')loadSupportTickets();if(activeOwnerTab==='updates')loadCommunityDestinations();});
+ $('refreshDestinationsBtn').addEventListener('click',loadCommunityDestinations);
+ $('refreshMarketplaceOrders')?.addEventListener('click',loadMarketplaceOrders);
+ $('refreshReferralsBtn')?.addEventListener('click',loadReferrals);
+ $('marketGiftSubmit')?.addEventListener('click',giveMarketplaceGift);
+ $('sendCommunityUpdateBtn').addEventListener('click',sendCommunityUpdate);
+ document.querySelectorAll('[data-owner-tab]').forEach(button=>button.addEventListener('click',()=>switchOwnerTab(button.dataset.ownerTab)));
+ document.querySelectorAll('[data-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{supportFilter=button.dataset.ticketFilter;document.querySelectorAll('[data-ticket-filter]').forEach(item=>item.classList.toggle('active',item===button));loadSupportTickets();}));
+ $('serverSearch').addEventListener('input',renderServers);
+ $('serverPicker').addEventListener('change',e=>selectServer(e.target.value));
+ $('saveTierBtn').addEventListener('click',saveTier);
+ $('lifetime').addEventListener('change',e=>{$('durationMonths').disabled=e.target.checked||document.querySelector('input[name="tier"]:checked')?.value==='free';});
+ document.querySelectorAll('input[name="tier"]').forEach(r=>r.addEventListener('change',()=>{$('durationMonths').disabled=$('lifetime').checked||document.querySelector('input[name="tier"]:checked')?.value==='free';}));
+ document.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click',()=>{activeFilter=btn.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===btn));renderServers();}));
+ loadData();
+ setInterval(loadData,60000);
+})();
++(Number(x.earnedCents||0)/100).toFixed(2)+' · Available 
+     attrs.innerHTML=a.length?a.map(x=>'<article class="activity-row"><strong>'+escapeHtml(x.referredServerName)+' used '+escapeHtml(x.partnerCode)+'</strong><small>Partner '+escapeHtml(x.partnerGuildId)+' · Referred server '+escapeHtml(x.referredGuildId)+' · $0.10 · '+escapeHtml(date(x.referredAt))+'</small></article>').join(''):'<div class="empty">No attributed servers yet.</div>';
+     reds.innerHTML=r.length?r.map(x=>'<article class="activity-row"><strong></script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html>+(Number(x.cents||0)/100).toFixed(2)+' · '+escapeHtml(x.type)+' · '+escapeHtml(x.status)+'</strong><small>Code '+escapeHtml(x.code)+' · Server '+escapeHtml(x.partnerGuildId)+' · '+escapeHtml(x.details||'')+'<br>'+escapeHtml(date(x.createdAt))+'</small><div class="support-detail-tools"><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="approved">Approve & debit</button><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="rejected">Reject</button></div></article>').join(''):'<div class="empty">No redemption requests yet.</div>';
+     list.querySelectorAll('[data-rp]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/partners/'+encodeURIComponent(btn.dataset.rp),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rs})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+     reds.querySelectorAll('[data-rr]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/redemptions/'+encodeURIComponent(btn.dataset.rr),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rstatus})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+   }catch(e){list.innerHTML='<div class="empty">'+escapeHtml(e.message||'Could not load referral data.')+'</div>';}
+ }
+ async function loadData(){
+   $('refreshBtn').disabled=true;
+   setStatus('pageStatus','Loading live Discord server and subscription data…');
+   try{
+     const data=await api('/api/owner/stats');
+     servers=Array.isArray(data.servers)?data.servers:[];
+     purchases=Array.isArray(data.purchases)?data.purchases:[];
+     $('totalServers').textContent=Number(data.totalServers||0).toLocaleString();
+     $('freeServers').textContent=Number(data.freeCount||0).toLocaleString();
+     $('premiumServers').textContent=Number(data.premiumCount||0).toLocaleString();
+     $('proServers').textContent=Number(data.proCount||0).toLocaleString();
+     renderPicker();renderServers();renderPurchases();
+     if(activeOwnerTab==='marketplace')loadMarketplaceGiftOptions();
+     if(selectedId&&servers.some(s=>s.id===selectedId)) selectServer(selectedId);
+     setStatus('pageStatus','Live data updated '+new Date(data.generatedAt||Date.now()).toLocaleTimeString(),'success');
+   }catch(err){setStatus('pageStatus',err.message,'error');$('serverList').innerHTML='<div class="empty">'+escapeHtml(err.message)+'</div>';}
+   finally{$('refreshBtn').disabled=false;}
+ }
+ async function saveTier(){
+   if(!selectedId){setStatus('editorStatus','Choose a server first.','error');return;}
+   const tier=document.querySelector('input[name="tier"]:checked')?.value||'free';
+   const duration= $('lifetime').checked || tier==='free' ? 0 : Number($('durationMonths').value);
+   if(tier!=='free'&&duration!==0&&(!Number.isInteger(duration)||duration<1||duration>1200)){setStatus('editorStatus','Enter a whole duration between 1 and 1,200 months, or select lifetime.','error');return;}
+   const btn=$('saveTierBtn');btn.disabled=true;btn.textContent='Saving…';
+   try{
+     await api('/api/owner/tier',{method:'POST',body:JSON.stringify({guildId:selectedId,tier,durationMonths:duration,reason:$('grantReason').value.trim()})});
+     // Notify any open main-dashboard tab so its navigation, limits and locked panels refresh immediately.
+     localStorage.setItem('spidey-plan-updated',JSON.stringify({guildId:selectedId,tier,updatedAt:Date.now()}));
+     setStatus('editorStatus',tier==='free'?'Server moved to Free.':tier.toUpperCase()+' granted '+(duration===0?'for lifetime.':'for '+duration+' month(s).'),'success');
+     await loadData();selectServer(selectedId);
+   }catch(err){setStatus('editorStatus',err.message,'error');}
+   finally{btn.disabled=false;btn.textContent='Save plan changes';}
+ }
+ $('refreshBtn').addEventListener('click',()=>{loadData();if(activeOwnerTab==='support')loadSupportTickets();if(activeOwnerTab==='updates')loadCommunityDestinations();});
+ $('refreshDestinationsBtn').addEventListener('click',loadCommunityDestinations);
+ $('refreshMarketplaceOrders')?.addEventListener('click',loadMarketplaceOrders);
+ $('refreshReferralsBtn')?.addEventListener('click',loadReferrals);
+ $('marketGiftSubmit')?.addEventListener('click',giveMarketplaceGift);
+ $('sendCommunityUpdateBtn').addEventListener('click',sendCommunityUpdate);
+ document.querySelectorAll('[data-owner-tab]').forEach(button=>button.addEventListener('click',()=>switchOwnerTab(button.dataset.ownerTab)));
+ document.querySelectorAll('[data-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{supportFilter=button.dataset.ticketFilter;document.querySelectorAll('[data-ticket-filter]').forEach(item=>item.classList.toggle('active',item===button));loadSupportTickets();}));
+ $('serverSearch').addEventListener('input',renderServers);
+ $('serverPicker').addEventListener('change',e=>selectServer(e.target.value));
+ $('saveTierBtn').addEventListener('click',saveTier);
+ $('lifetime').addEventListener('change',e=>{$('durationMonths').disabled=e.target.checked||document.querySelector('input[name="tier"]:checked')?.value==='free';});
+ document.querySelectorAll('input[name="tier"]').forEach(r=>r.addEventListener('change',()=>{$('durationMonths').disabled=$('lifetime').checked||document.querySelector('input[name="tier"]:checked')?.value==='free';}));
+ document.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click',()=>{activeFilter=btn.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===btn));renderServers();}));
+ loadData();
+ setInterval(loadData,60000);
+})();
++(Number(x.availableCents||0)/100).toFixed(2)+'<br>Applied '+escapeHtml(date(x.appliedAt))+'</small><div class="support-detail-tools referral-partner-actions">'+actions+'</div></article>';
+     }).join(''):'<div class="empty">No referral partner applications yet.</div>';
+     attrs.innerHTML=a.length?a.map(x=>'<article class="activity-row"><strong>'+escapeHtml(x.referredServerName)+' used '+escapeHtml(x.partnerCode)+'</strong><small>Partner '+escapeHtml(x.partnerGuildId)+' · Referred server '+escapeHtml(x.referredGuildId)+' · $0.10 · '+escapeHtml(date(x.referredAt))+'</small></article>').join(''):'<div class="empty">No attributed servers yet.</div>';
+     reds.innerHTML=r.length?r.map(x=>'<article class="activity-row"><strong></script>
+<script>
+(function applyLogoWordmarkEverywhere(){
+  if (window.__spideyLogoWordmarkInstalled) return;
+  window.__spideyLogoWordmarkInstalled = true;
+  const style = document.createElement('style');
+  style.textContent = '.brand-inline-logo{display:inline-block;width:auto;max-width:160px;height:1.15em;object-fit:contain;vertical-align:-.2em}';
+  document.head.appendChild(style);
+  const pattern = /spidey\s+bot/ig;
+  function replaceInTextNode(node){
+    if(!node || node.nodeType !== Node.TEXT_NODE || !pattern.test(node.nodeValue || '')) { pattern.lastIndex = 0; return; }
+    pattern.lastIndex = 0;
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let last = 0, match;
+    while((match = pattern.exec(value)) !== null){
+      if(match.index > last) fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+      const logo = document.createElement('img');
+      logo.className = 'brand-inline-logo';
+      logo.src = '/spideybot-logo.png';
+      logo.alt = match[0];
+      fragment.appendChild(logo);
+      last = match.index + match[0].length;
+    }
+    if(last < value.length) fragment.appendChild(document.createTextNode(value.slice(last)));
+    node.parentNode?.replaceChild(fragment, node);
+  }
+  function scan(root){
+    if(!root) return;
+    if(root.nodeType === Node.TEXT_NODE) { replaceInTextNode(root); return; }
+    if(root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+    if(root.nodeType === Node.ELEMENT_NODE && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(root.tagName)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        const p=node.parentElement;
+        if(!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TITLE|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if(p.closest('script,style,noscript,textarea,title,option')) return NodeFilter.FILTER_REJECT;
+        return /spidey\s+bot/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(replaceInTextNode);
+  }
+  scan(document.body);
+  new MutationObserver(records => records.forEach(record => {
+    record.addedNodes?.forEach(node => scan(node));
+    if(record.type === 'characterData') scan(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body>
+</html>+(Number(x.cents||0)/100).toFixed(2)+' · '+escapeHtml(x.type)+' · '+escapeHtml(x.status)+'</strong><small>Code '+escapeHtml(x.code)+' · Server '+escapeHtml(x.partnerGuildId)+' · '+escapeHtml(x.details||'')+'<br>'+escapeHtml(date(x.createdAt))+'</small><div class="support-detail-tools"><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="approved">Approve & debit</button><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="rejected">Reject</button></div></article>').join(''):'<div class="empty">No redemption requests yet.</div>';
      list.querySelectorAll('[data-rp]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/partners/'+encodeURIComponent(btn.dataset.rp),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rs})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
      reds.querySelectorAll('[data-rr]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/redemptions/'+encodeURIComponent(btn.dataset.rr),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rstatus})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
    }catch(e){list.innerHTML='<div class="empty">'+escapeHtml(e.message||'Could not load referral data.')+'</div>';}
