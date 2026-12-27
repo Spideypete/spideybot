@@ -1416,6 +1416,10 @@ async function buildNavigation(){
    if(visible.length)addSidebarGroup(group[0],visible.map(f=>({feature:f})),config);
   });
   addSidebarGroup('Support',[{section:'support',label:'Support',icon:'chats-circle',onClick:()=>select('support')}],config);
+  addSidebarGroup('Referral',[
+   {section:'referral-partner',label:'Referral Partner',icon:'handshake',onClick:()=>select('referral-partner')},
+   {section:'referral-key-in',label:'Key in',icon:'key',onClick:()=>select('referral-key-in')}
+  ],config);
  };
  // Render navigation immediately. A slow or unavailable guild-config request must never
  // leave the entire dashboard sidebar empty.
@@ -1597,6 +1601,11 @@ async function select(section){
  if(section==='marketplace'){
    try{const {renderMarketplace}=await import('./marketplace.js');await renderMarketplace({api,esc,body,overview,workspace,title,description});}
    catch(err){console.error('[dashboard] marketplace failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Marketplace';description.textContent='One-time purchases for your community.';body.innerHTML=card('Marketplace unavailable','Could not load the marketplace.','<div class="activity-row"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div>');}
+   return;
+ }
+ if(section==='referral-partner'||section==='referral-key-in'){
+   try{const {renderReferral}=await import('./referral.js');await renderReferral({mode:section==='referral-key-in'?'key-in':'partner',api,esc,body,overview,workspace,title,description});}
+   catch(err){console.error('[dashboard] referral page failed',err);overview.hidden=true;workspace.hidden=false;title.textContent='Referral';description.textContent='Referral partner rewards';body.innerHTML=card('Referral unavailable','Could not load the referral page.','<div class="activity-row"><strong>Error</strong><span>'+esc(err.message||String(err))+'</span></div>');}
    return;
  }
  const id=guildId();
