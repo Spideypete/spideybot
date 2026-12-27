@@ -44,9 +44,9 @@ function keyIn(config,input) {
 }
 function userSummary(config,userId,guildIds=[]) {
   const state=ensure(config), ids=new Set(guildIds.map(String));
-  const partners=state.partners.filter(p=>p.userId===String(userId)||ids.has(p.guildId)).map(p=>publicPartner(state,p));
+  const partners=state.partners.filter(p=>p.userId===String(userId)).map(p=>publicPartner(state,p));
   const partnerGuilds=new Set(partners.map(p=>p.guildId));
-  return {partners,attributions:state.attributions.filter(a=>partnerGuilds.has(a.partnerGuildId)||a.referredUserId===String(userId)),redemptions:state.redemptions.filter(r=>r.userId===String(userId)||partnerGuilds.has(r.partnerGuildId)),rate:'0.10'};
+  return {partners,attributions:state.attributions.filter(a=>partnerGuilds.has(a.partnerGuildId)||a.referredUserId===String(userId)),redemptions:state.redemptions.filter(r=>r.userId===String(userId)),rate:'0.10'};
 }
 function ownerData(config) {
   const state=ensure(config);
