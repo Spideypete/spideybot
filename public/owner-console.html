@@ -331,18 +331,24 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
    finally{button.disabled=false;button.textContent='Give for free';}
  }
  async function loadReferrals(){
-   const partnerList=$('referralPartnerList'),attributionList=$('referralAttributionList'),redemptionList=$('referralRedemptionList');
-   if(!partnerList)return;
-   partnerList.innerHTML='<div class="empty">Loading referral data…</div>';
+   const list=$('referralPartnerList'),attrs=$('referralAttributionList'),reds=$('referralRedemptionList');
+   if(!list)return;
+   list.innerHTML='<div class="empty">Loading referral data…</div>';
    try{
-     const data=await api('/api/owner/referrals'),partners=data.partners||[],attributions=data.attributions||[],redemptions=data.redemptions||[];
-     const pending=partners.filter(p=>p.status==='pending').length,pendingRedemptions=redemptions.filter(r=>r.status==='pending').length;
-     $('refPartnerCount').textContent=partners.filter(p=>p.status==='approved').length;
+     const d=await api('/api/owner/referrals'),p=d.partners||[],a=d.attributions||[],r=d.redemptions||[];
+     const pending=p.filter(x=>x.status==='pending').length;
+     $('refPartnerCount').textContent=p.filter(x=>x.status==='approved').length;
      $('refPendingCount').textContent=pending;
-     $('refAttributionCount').textContent=attributions.length;
-     $('refRedemptionCount').textContent=pendingRedemptions;
+     $('refAttributionCount').textContent=a.length;
+     $('refRedemptionCount').textContent=r.filter(x=>x.status==='pending').length;
      $('referralPendingBadge').textContent=pending?' · '+pending:'';
-     partnerList.innerHTML=partners.length?partners.map(p=>'<article class="activity-row" style="display:grid;gap:9px"><div><strong>'+escapeHtml(p.serverName)+' · '+escapeHtml(p.code)+'</strong><small>Owner: '+escapeHtml(p.ownerName||p.userId)+' ('+escapeHtml(p.userId)+')<br>Server: '+escapeHtml(p.guildId)+'<br>Status: '+escapeHtml(p.status)+' · Applied: '+escapeHtml(date(p.appliedAt))+'<br>Earned: 
+     list.innerHTML=p.length?p.map(x=>'<article class="activity-row"><strong>'+escapeHtml(x.serverName)+' · '+escapeHtml(x.code)+'</strong><small>Owner '+escapeHtml(x.ownerName||x.userId)+' ('+escapeHtml(x.userId)+') · Server '+escapeHtml(x.guildId)+'<br>Status '+escapeHtml(x.status)+' · Earned $'+(Number(x.earnedCents||0)/100).toFixed(2)+' · Available $'+(Number(x.availableCents||0)/100).toFixed(2)+'<br>Applied '+escapeHtml(date(x.appliedAt))+'</small><div class="support-detail-tools"><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="approved">Approve</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="rejected">Reject</button><button class="manage" data-rp="'+escapeHtml(x.partnerId)+'" data-rs="suspended">Suspend</button></div></article>').join(''):'<div class="empty">No referral applications yet.</div>';
+     attrs.innerHTML=a.length?a.map(x=>'<article class="activity-row"><strong>'+escapeHtml(x.referredServerName)+' used '+escapeHtml(x.partnerCode)+'</strong><small>Partner '+escapeHtml(x.partnerGuildId)+' · Referred server '+escapeHtml(x.referredGuildId)+' · $0.10 · '+escapeHtml(date(x.referredAt))+'</small></article>').join(''):'<div class="empty">No attributed servers yet.</div>';
+     reds.innerHTML=r.length?r.map(x=>'<article class="activity-row"><strong>$'+(Number(x.cents||0)/100).toFixed(2)+' · '+escapeHtml(x.type)+' · '+escapeHtml(x.status)+'</strong><small>Code '+escapeHtml(x.code)+' · Server '+escapeHtml(x.partnerGuildId)+' · '+escapeHtml(x.details||'')+'<br>'+escapeHtml(date(x.createdAt))+'</small><div class="support-detail-tools"><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="approved">Approve & debit</button><button class="manage" data-rr="'+escapeHtml(x.redemptionId)+'" data-rstatus="rejected">Reject</button></div></article>').join(''):'<div class="empty">No redemption requests yet.</div>';
+     list.querySelectorAll('[data-rp]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/partners/'+encodeURIComponent(btn.dataset.rp),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rs})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+     reds.querySelectorAll('[data-rr]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/redemptions/'+encodeURIComponent(btn.dataset.rr),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rstatus})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
+   }catch(e){list.innerHTML='<div class="empty">'+escapeHtml(e.message||'Could not load referral data.')+'</div>';}
+ }
    $('refreshBtn').disabled=true;
    setStatus('pageStatus','Loading live Discord server and subscription data…');
    try{
