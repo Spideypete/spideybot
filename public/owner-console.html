@@ -21,7 +21,18 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
 .ref-status-suspended{color:#d1c5ff;background:rgba(137,105,220,.17);border:1px solid rgba(160,130,245,.4)}
 .referral-partner-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .referral-partner-actions button{margin:0}
-</style></head>
+</style><script>
+window.addEventListener('error',function(event){
+  var status=document.getElementById('pageStatus');
+  if(status){status.textContent='Owner dashboard script error: '+(event.message||'Unknown JavaScript error');status.className='status error';}
+});
+window.addEventListener('unhandledrejection',function(event){
+  var status=document.getElementById('pageStatus');
+  var reason=event.reason&&event.reason.message?event.reason.message:String(event.reason||'Unknown promise error');
+  if(status){status.textContent='Owner dashboard error: '+reason;status.className='status error';}
+});
+</script>
+</head>
 <body>
 <div class="shell">
 <header class="top">
