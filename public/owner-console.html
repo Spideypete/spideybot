@@ -349,6 +349,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width
      reds.querySelectorAll('[data-rr]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/api/owner/referrals/redemptions/'+encodeURIComponent(btn.dataset.rr),{method:'PATCH',body:JSON.stringify({status:btn.dataset.rstatus})});await loadReferrals();}catch(e){alert(e.message);btn.disabled=false;}}));
    }catch(e){list.innerHTML='<div class="empty">'+escapeHtml(e.message||'Could not load referral data.')+'</div>';}
  }
+ async function loadData(){
    $('refreshBtn').disabled=true;
    setStatus('pageStatus','Loading live Discord server and subscription data…');
    try{
