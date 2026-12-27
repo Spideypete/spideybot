@@ -48,6 +48,7 @@ const session = require("express-session");
 const { createSqliteSessionStore } = require("./services/sqlite-session-store.cjs");
 const { createSupportTicketStore } = require("./services/support-tickets.cjs");
 const marketplaceStore = require("./services/marketplace.cjs");
+const referralStore = require("./services/referrals.cjs");
 const axios = require("axios");
 const {
   RateLimiter,
@@ -6486,6 +6487,67 @@ app.get('/api/owner/stats', (req, res) => {
   });
   const purchaseHistory = purchases.slice(0, 100).map(p => ({ ...p, guildName: client.guilds.cache.get(String(p.guildId))?.name || config.guilds?.[p.guildId]?.guildName || 'Server no longer in bot' }));
   res.json({ totalServers: client.guilds.cache.size, freeCount, premiumCount, proCount, newThisWeek, servers, purchases: purchaseHistory, generatedAt: new Date(now).toISOString() });
+});
+
+// ============== REFERRAL PARTNER PROGRAM ==============
+function referralGuildAccess(req,guildId) {
+  const id=String(guildId||'');
+  const entry=(req.session?.guilds||[]).find(g=>String(g.id)===id);
+  if(!entry)return false;
+  let permissions=0n;try{permissions=BigInt(entry.permissions||'0');}catch(_){}
+  return !!entry.owner || (permissions & (8n|32n))!==0n;
+}
+function referralGuildName(guildId) {
+  return client.guilds.cache.get(String(guildId))?.name || 'Discord server';
+}
+app.get('/api/referrals', (req,res)=>{
+  if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord to use referrals.'});
+  const guilds=(req.session.guilds||[]).filter(g=>client.guilds.cache.has(String(g.id))&&(g.owner||(()=>{try{return (BigInt(g.permissions||'0')&(8n|32n))!==0n;}catch(_){return false;}})())).map(g=>({id:String(g.id),name:referralGuildName(g.id)}));
+  const summary=referralStore.userSummary(loadConfig(),req.session.user.id,guilds.map(g=>g.id));
+  return res.json({guilds,summary});
+});
+app.post('/api/referrals/apply',(req,res)=>{
+  if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord first.'});
+  const guildId=String(req.body?.guildId||'');
+  if(!referralGuildAccess(req,guildId))return res.status(403).json({error:'You must own or manage the selected server to apply.'});
+  if(!client.guilds.cache.has(guildId))return res.status(404).json({error:'SPIDEY BOT must be in the selected server.'});
+  try{
+    const config=loadConfig();
+    const partner=referralStore.apply(config,{guildId,userId:req.session.user.id,name:req.body?.name,serverName:referralGuildName(guildId),ownerName:req.session.user.global_name||req.session.user.username});
+    saveConfig(config);return res.status(201).json({success:true,partner});
+  }catch(error){return res.status(400).json({error:error.message||'Could not submit referral application.'});}
+});
+app.post('/api/referrals/key-in',(req,res)=>{
+  if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord first.'});
+  const guildId=String(req.body?.guildId||'');
+  if(!referralGuildAccess(req,guildId))return res.status(403).json({error:'You must own or manage the selected server to key in a referral.'});
+  if(!client.guilds.cache.has(guildId))return res.status(404).json({error:'SPIDEY BOT must be in the selected server.'});
+  try{
+    const config=loadConfig();
+    const result=referralStore.keyIn(config,{guildId,userId:req.session.user.id,code:req.body?.code,serverName:referralGuildName(guildId)});
+    saveConfig(config);return res.status(201).json({success:true,...result});
+  }catch(error){return res.status(400).json({error:error.message||'Could not apply referral code.'});}
+});
+app.post('/api/referrals/redeem',(req,res)=>{
+  if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord first.'});
+  const guildId=String(req.body?.guildId||'');
+  if(!referralGuildAccess(req,guildId))return res.status(403).json({error:'You must own or manage this server to request a redemption.'});
+  try{const config=loadConfig();const request=referralStore.requestRedemption(config,{guildId,userId:req.session.user.id,amount:req.body?.amount,type:req.body?.type,details:req.body?.details});saveConfig(config);return res.status(201).json({success:true,request});}
+  catch(error){return res.status(400).json({error:error.message||'Could not request redemption.'});}
+});
+app.get('/api/owner/referrals',(req,res)=>{
+  if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
+  return res.json(referralStore.ownerData(loadConfig()));
+});
+app.patch('/api/owner/referrals/partners/:partnerId',(req,res)=>{
+  if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
+  try{const config=loadConfig();const partner=referralStore.setPartnerStatus(config,req.params.partnerId,String(req.body?.status||''));if(!partner)return res.status(404).json({error:'Referral application not found.'});saveConfig(config);return res.json({success:true,partner});}
+  catch(error){return res.status(400).json({error:error.message||'Could not update referral partner.'});}
+});
+app.patch('/api/owner/referrals/redemptions/:redemptionId',(req,res)=>{
+  if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
+  try{const config=loadConfig();const item=referralStore.reviewRedemption(config,req.params.redemptionId,String(req.body?.status||''),String(req.body?.notes||''));if(!item)return res.status(404).json({error:'Redemption request not found.'});saveConfig(config);return res.json({success:true,redemption:item});}
+  catch(error){return res.status(400).json({error:error.message||'Could not review redemption.'});}
 });
 
 // Owner announcement publisher: use each Community server's configured Updates channel.
