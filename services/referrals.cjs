@@ -48,6 +48,7 @@ function keyIn(config,input) {
 function userSummary(config,userId,guildIds=[]) {
   const state=ensure(config), ids=new Set(guildIds.map(String));
   const partners=state.partners.filter(p=>p.userId===String(userId)).map(p=>publicPartner(state,p));
+  for(const guildId of ids){if(state.ledger.some(x=>x.partnerGuildId===guildId&&x.source==='manual')&&!partners.some(p=>p.guildId===guildId)){const partner=state.partners.find(p=>p.guildId===guildId);partners.push(publicPartner(state,partner||{partnerId:'manual:'+guildId,guildId,userId:String(userId),serverName:'Manually funded server',ownerName:'',code:'',status:'approved',appliedAt:null}));}}
   const manualGuildId='manual:'+String(userId);
   if(!partners.length&&state.ledger.some(x=>x.partnerGuildId===manualGuildId)) partners.push(publicPartner(state,{partnerId:manualGuildId,guildId:manualGuildId,userId:String(userId),serverName:'Referral account',ownerName:'',code:'',status:'approved',appliedAt:null}));
   const partnerGuilds=new Set(partners.map(p=>p.guildId));
