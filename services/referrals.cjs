@@ -56,8 +56,8 @@ function userSummary(config,userId,guildIds=[]) {
 function ownerData(config) {
   const state=ensure(config);
   const partners=state.partners.map(p=>publicPartner(state,p));
-  const manualIds=[...new Set(state.ledger.filter(x=>String(x.partnerGuildId||'').startsWith('manual:')).map(x=>x.partnerGuildId))];
-  for(const guildId of manualIds){const userId=guildId.slice(7);if(!partners.some(p=>p.userId===userId))partners.push(publicPartner(state,{partnerId:guildId,guildId,userId,serverName:'Manual referral account',ownerName:'',code:'',status:'manual',appliedAt:null}));}
+  const manualIds=[...new Set(state.ledger.filter(x=>x.source==='manual').map(x=>x.partnerGuildId))];
+  for(const guildId of manualIds){if(!partners.some(p=>p.guildId===guildId))partners.push(publicPartner(state,{partnerId:'manual:'+guildId,guildId,userId:'',serverName:'Manually funded server',ownerName:'',code:'',status:'manual',appliedAt:null}));}
   return {partners,attributions:state.attributions,redemptions:state.redemptions};
 }
 function setPartnerStatus(config,partnerId,status) {
@@ -71,7 +71,7 @@ function setPartnerStatus(config,partnerId,status) {
 function requestRedemption(config,input) {
   const state=ensure(config),userId=String(input.userId),guildId=String(input.guildId);
   let p=state.partners.find(x=>x.guildId===guildId&&x.userId===userId&&x.status==='approved');
-  if(!p&&guildId==='manual:'+userId&&state.ledger.some(x=>x.partnerGuildId===guildId&&x.partnerUserId===userId))p={partnerId:guildId,guildId,userId,serverName:'Referral account',code:'',status:'approved'};
+  if(!p&&state.ledger.some(x=>x.partnerGuildId===guildId&&x.source==='manual'))p={partnerId:'manual:'+guildId,guildId,userId,serverName:'Manually funded server',code:'',status:'approved'};
   if(!p) throw new Error('An approved referral partner or manually funded referral account is required to redeem rewards.');
   const cents=Math.floor(Number(input.amount)*100);
   if(!Number.isInteger(cents)||cents<10) throw new Error('Enter a redemption amount of at least $0.10.');
@@ -95,13 +95,12 @@ function reviewRedemption(config,id,status,notes='') {
   r.status=status;r.notes=String(notes||'').slice(0,500);r.reviewedAt=new Date().toISOString();return r;
 }
 function addManualCredit(config,input) {
-  const state=ensure(config), userId=String(input.userId||'').trim(), amount=Number(input.amount), cents=Math.round(amount*100), reason=String(input.reason||'').trim().slice(0,500);
-  if(!/^\d{5,25}$/.test(userId)) throw new Error('Enter a valid Discord user ID.');
+  const state=ensure(config), guildId=String(input.guildId||'').trim(), amount=Number(input.amount), cents=Math.round(amount*100), reason=String(input.reason||'').trim().slice(0,500);
+  if(!/^\\d{5,25}$/.test(guildId)) throw new Error('Enter a valid Discord server ID.');
   if(!Number.isFinite(amount)||cents<1||Math.abs(amount-cents/100)>0.000001) throw new Error('Enter a positive amount with up to two decimal places.');
   if(!reason) throw new Error('Enter a reason for this manual credit.');
-  const partner=state.partners.find(p=>p.userId===userId);
-  const partnerGuildId=partner?partner.guildId:'manual:'+userId;
-  state.ledger.push({entryId:'manual_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),partnerGuildId,partnerUserId:userId,type:'earned',source:'manual',cents,reason,createdAt:new Date().toISOString()});
-  return {userId,partnerGuildId,cents,reason};
+  const partner=state.partners.find(p=>p.guildId===guildId);
+  state.ledger.push({entryId:'manual_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),partnerGuildId:guildId,partnerUserId:partner?.userId||'',type:'earned',source:'manual',cents,reason,createdAt:new Date().toISOString()});
+  return {guildId,partnerGuildId:guildId,cents,reason};
 }
 module.exports={ensure,normaliseCode,apply,keyIn,userSummary,ownerData,setPartnerStatus,requestRedemption,reviewRedemption,addManualCredit};
