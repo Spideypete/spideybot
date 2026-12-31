@@ -28,6 +28,8 @@ function apply(config, input) {
   if(code.length<3) throw new Error('Referral name must be at least 3 characters.');
   if(state.partners.some(p=>p.guildId===guildId)) throw new Error('This server already has a referral partner application or code.');
   if(state.partners.some(p=>p.code===code)) throw new Error('That referral name is already in use. Choose a unique name.');
+  const manualGuildId='manual:'+userId;
+  for(const entry of state.ledger){if(entry.partnerGuildId===manualGuildId){entry.partnerGuildId=guildId;entry.partnerUserId=userId;}}
   const partner={partnerId:'ref_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),guildId,userId,serverName:String(input.serverName||'Discord server').slice(0,100),ownerName:String(input.ownerName||'').slice(0,100),code,status:'pending',appliedAt:new Date().toISOString(),approvedAt:null};
   state.partners.push(partner); return publicPartner(state,partner);
 }
@@ -45,12 +47,17 @@ function keyIn(config,input) {
 function userSummary(config,userId,guildIds=[]) {
   const state=ensure(config), ids=new Set(guildIds.map(String));
   const partners=state.partners.filter(p=>p.userId===String(userId)).map(p=>publicPartner(state,p));
+  const manualGuildId='manual:'+String(userId);
+  if(!partners.length&&state.ledger.some(x=>x.partnerGuildId===manualGuildId)) partners.push(publicPartner(state,{partnerId:manualGuildId,guildId:manualGuildId,userId:String(userId),serverName:'Referral account',ownerName:'',code:'',status:'manual',appliedAt:null}));
   const partnerGuilds=new Set(partners.map(p=>p.guildId));
   return {partners,attributions:state.attributions.filter(a=>partnerGuilds.has(a.partnerGuildId)||a.referredUserId===String(userId)),redemptions:state.redemptions.filter(r=>r.userId===String(userId)),rate:'0.10'};
 }
 function ownerData(config) {
   const state=ensure(config);
-  return {partners:state.partners.map(p=>publicPartner(state,p)),attributions:state.attributions,redemptions:state.redemptions};
+  const partners=state.partners.map(p=>publicPartner(state,p));
+  const manualIds=[...new Set(state.ledger.filter(x=>String(x.partnerGuildId||'').startsWith('manual:')).map(x=>x.partnerGuildId))];
+  for(const guildId of manualIds){const userId=guildId.slice(7);if(!partners.some(p=>p.userId===userId))partners.push(publicPartner(state,{partnerId:guildId,guildId,userId,serverName:'Manual referral account',ownerName:'',code:'',status:'manual',appliedAt:null}));}
+  return {partners,attributions:state.attributions,redemptions:state.redemptions};
 }
 function setPartnerStatus(config,partnerId,status) {
   const state=ensure(config),p=state.partners.find(x=>x.partnerId===String(partnerId));
@@ -84,4 +91,14 @@ function reviewRedemption(config,id,status,notes='') {
   }
   r.status=status;r.notes=String(notes||'').slice(0,500);r.reviewedAt=new Date().toISOString();return r;
 }
-module.exports={ensure,normaliseCode,apply,keyIn,userSummary,ownerData,setPartnerStatus,requestRedemption,reviewRedemption};
+function addManualCredit(config,input) {
+  const state=ensure(config), userId=String(input.userId||'').trim(), amount=Number(input.amount), cents=Math.round(amount*100), reason=String(input.reason||'').trim().slice(0,500);
+  if(!/^\\d{5,25}$/.test(userId)) throw new Error('Enter a valid Discord user ID.');
+  if(!Number.isFinite(amount)||cents<1||Math.abs(amount-cents/100)>0.000001) throw new Error('Enter a positive amount with up to two decimal places.');
+  if(!reason) throw new Error('Enter a reason for this manual credit.');
+  const partner=state.partners.find(p=>p.userId===userId);
+  const partnerGuildId=partner?partner.guildId:'manual:'+userId;
+  state.ledger.push({entryId:'manual_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),partnerGuildId,partnerUserId:userId,type:'earned',source:'manual',cents,reason,createdAt:new Date().toISOString()});
+  return {userId,partnerGuildId,cents,reason};
+}
+module.exports={ensure,normaliseCode,apply,keyIn,userSummary,ownerData,setPartnerStatus,requestRedemption,reviewRedemption,addManualCredit};
