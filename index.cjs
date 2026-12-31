@@ -6539,6 +6539,11 @@ app.get('/api/owner/referrals',(req,res)=>{
   if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
   return res.json(referralStore.ownerData(loadConfig()));
 });
+app.post('/api/owner/referrals/credit',(req,res)=>{
+  if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
+  try{const config=loadConfig();const credit=referralStore.addManualCredit(config,{userId:req.body?.userId,amount:req.body?.amount,reason:req.body?.reason});saveConfig(config);return res.status(201).json({success:true,credit});}
+  catch(error){return res.status(400).json({error:error.message||'Could not add referral credit.'});}
+});
 app.patch('/api/owner/referrals/partners/:partnerId',(req,res)=>{
   if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
   try{const config=loadConfig();const partner=referralStore.setPartnerStatus(config,req.params.partnerId,String(req.body?.status||''));if(!partner)return res.status(404).json({error:'Referral application not found.'});saveConfig(config);return res.json({success:true,partner});}
