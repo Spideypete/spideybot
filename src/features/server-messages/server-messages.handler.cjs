@@ -19,7 +19,7 @@ function initialize(client, configPath) {
 
 const PROMOTION_INTERVAL_MS = 12 * 60 * 60 * 1000
 const PROMOTION_CHECK_INTERVAL_MS = 60 * 1000
-const SPIDEY_DISCORD_INVITE = 'https://discord.gg/UjvnkjStH'
+const SPIDEY_DISCORD_INVITE = 'https://discord.gg/HDf8NaXzJ6'
 const FREE_PLAN_PROMOTION = [
   '🕷️ **ENJOYING SPIDEY BOT? COME JOIN OUR COMMUNITY!** 💜',
   '',
