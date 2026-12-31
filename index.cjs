@@ -6531,7 +6531,8 @@ app.post('/api/referrals/key-in',(req,res)=>{
 app.post('/api/referrals/redeem',(req,res)=>{
   if(!req.session?.authenticated||!req.session?.user?.id)return res.status(401).json({error:'Sign in with Discord first.'});
   const guildId=String(req.body?.guildId||'');
-  if(!referralGuildAccess(req,guildId))return res.status(403).json({error:'You must own or manage this server to request a redemption.'});
+  const manualAccount=guildId==='manual:'+String(req.session.user.id);
+  if(!manualAccount&&!referralGuildAccess(req,guildId))return res.status(403).json({error:'You must own or manage this server to request a redemption.'});
   try{const config=loadConfig();const request=referralStore.requestRedemption(config,{guildId,userId:req.session.user.id,amount:req.body?.amount,type:req.body?.type,details:req.body?.details});saveConfig(config);return res.status(201).json({success:true,request});}
   catch(error){return res.status(400).json({error:error.message||'Could not request redemption.'});}
 });
