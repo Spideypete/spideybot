@@ -356,7 +356,15 @@ window.addEventListener('unhandledrejection',function(event){
    const button=$('refManualCreditBtn'),userId=$('refManualUserId').value.trim(),amount=$('refManualAmount').value,reason=$('refManualReason').value.trim();
    if(!userId||!amount||!reason){setStatus('refManualCreditStatus','Enter the Discord user ID, amount and reason.','error');return;}
    button.disabled=true;button.textContent='Adding funds…';
-   try{const result=await api('/api/owner/referrals/credit',{method:'POST',body:JSON.stringify({userId,amount,reason})});setStatus('refManualCreditStatus','Added 
+   try{
+     const result=await api('/api/owner/referrals/credit',{method:'POST',body:JSON.stringify({userId,amount,reason})});
+     setStatus('refManualCreditStatus','Added $'+(Number(result.credit.cents||0)/100).toFixed(2)+' to Discord user '+userId+'.','success');
+     $('refManualUserId').value='';$('refManualAmount').value='';$('refManualReason').value='';
+     await loadReferrals();
+   }catch(error){setStatus('refManualCreditStatus',error.message||'Could not add referral funds.','error');}
+   finally{button.disabled=false;button.textContent='Add funds to referral account';}
+ }
+ async function loadReferrals(){
    const list=$('referralPartnerList'),attrs=$('referralAttributionList'),reds=$('referralRedemptionList');
    if(!list)return;
    list.innerHTML='<div class="empty">Loading referral data…</div>';
