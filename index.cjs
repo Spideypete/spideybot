@@ -6542,8 +6542,12 @@ app.get('/api/owner/referrals',(req,res)=>{
 });
 app.post('/api/owner/referrals/credit',(req,res)=>{
   if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
-  try{const config=loadConfig();const credit=referralStore.addManualCredit(config,{guildId:req.body?.guildId,amount:req.body?.amount,reason:req.body?.reason});saveConfig(config);return res.status(201).json({success:true,credit});}
-  catch(error){return res.status(400).json({error:error.message||'Could not add referral credit.'});}
+  try{
+    const config=loadConfig(),guildIds=[...new Set((Array.isArray(req.body?.guildIds)?req.body.guildIds:[]).map(id=>String(id||'').trim()))];
+    if(!guildIds.length||guildIds.length>500)return res.status(400).json({error:'Choose between 1 and 500 Discord servers.'});
+    const credits=guildIds.map(guildId=>referralStore.addManualCredit(config,{guildId,amount:req.body?.amount,reason:req.body?.reason}));
+    saveConfig(config);return res.status(201).json({success:true,credits});
+  }catch(error){return res.status(400).json({error:error.message||'Could not add referral credit.'});}
 });
 app.patch('/api/owner/referrals/partners/:partnerId',(req,res)=>{
   if(!isOwnerConsoleRequest(req))return res.status(req.session?.authenticated?403:401).json({error:'Owner access only.'});
