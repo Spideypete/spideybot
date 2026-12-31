@@ -97,7 +97,7 @@ function reviewRedemption(config,id,status,notes='') {
 }
 function addManualCredit(config,input) {
   const state=ensure(config), guildId=String(input.guildId||'').trim(), amount=Number(input.amount), cents=Math.round(amount*100), reason=String(input.reason||'').trim().slice(0,500);
-  if(!/^\\d{5,25}$/.test(guildId)) throw new Error('Enter a valid Discord server ID.');
+  if(!/^\d{5,25}$/.test(guildId)) throw new Error('Enter a valid Discord server ID.');
   if(!Number.isFinite(amount)||cents<1||Math.abs(amount-cents/100)>0.000001) throw new Error('Enter a positive amount with up to two decimal places.');
   if(!reason) throw new Error('Enter a reason for this manual credit.');
   const partner=state.partners.find(p=>p.guildId===guildId);
