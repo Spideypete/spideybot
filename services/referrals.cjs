@@ -30,6 +30,7 @@ function apply(config, input) {
   if(state.partners.some(p=>p.code===code)) throw new Error('That referral name is already in use. Choose a unique name.');
   const manualGuildId='manual:'+userId;
   for(const entry of state.ledger){if(entry.partnerGuildId===manualGuildId){entry.partnerGuildId=guildId;entry.partnerUserId=userId;}}
+  for(const redemption of state.redemptions){if(redemption.partnerGuildId===manualGuildId){redemption.partnerGuildId=guildId;}}
   const partner={partnerId:'ref_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),guildId,userId,serverName:String(input.serverName||'Discord server').slice(0,100),ownerName:String(input.ownerName||'').slice(0,100),code,status:'pending',appliedAt:new Date().toISOString(),approvedAt:null};
   state.partners.push(partner); return publicPartner(state,partner);
 }
@@ -48,7 +49,7 @@ function userSummary(config,userId,guildIds=[]) {
   const state=ensure(config), ids=new Set(guildIds.map(String));
   const partners=state.partners.filter(p=>p.userId===String(userId)).map(p=>publicPartner(state,p));
   const manualGuildId='manual:'+String(userId);
-  if(!partners.length&&state.ledger.some(x=>x.partnerGuildId===manualGuildId)) partners.push(publicPartner(state,{partnerId:manualGuildId,guildId:manualGuildId,userId:String(userId),serverName:'Referral account',ownerName:'',code:'',status:'manual',appliedAt:null}));
+  if(!partners.length&&state.ledger.some(x=>x.partnerGuildId===manualGuildId)) partners.push(publicPartner(state,{partnerId:manualGuildId,guildId:manualGuildId,userId:String(userId),serverName:'Referral account',ownerName:'',code:'',status:'approved',appliedAt:null}));
   const partnerGuilds=new Set(partners.map(p=>p.guildId));
   return {partners,attributions:state.attributions.filter(a=>partnerGuilds.has(a.partnerGuildId)||a.referredUserId===String(userId)),redemptions:state.redemptions.filter(r=>r.userId===String(userId)),rate:'0.10'};
 }
@@ -68,8 +69,10 @@ function setPartnerStatus(config,partnerId,status) {
   return publicPartner(state,p);
 }
 function requestRedemption(config,input) {
-  const state=ensure(config),p=state.partners.find(x=>x.guildId===String(input.guildId)&&x.userId===String(input.userId)&&x.status==='approved');
-  if(!p) throw new Error('An approved referral partner is required to redeem rewards.');
+  const state=ensure(config),userId=String(input.userId),guildId=String(input.guildId);
+  let p=state.partners.find(x=>x.guildId===guildId&&x.userId===userId&&x.status==='approved');
+  if(!p&&guildId==='manual:'+userId&&state.ledger.some(x=>x.partnerGuildId===guildId&&x.partnerUserId===userId))p={partnerId:guildId,guildId,userId,serverName:'Referral account',code:'',status:'approved'};
+  if(!p) throw new Error('An approved referral partner or manually funded referral account is required to redeem rewards.');
   const cents=Math.floor(Number(input.amount)*100);
   if(!Number.isInteger(cents)||cents<10) throw new Error('Enter a redemption amount of at least $0.10.');
   const b=balance(state,p);
@@ -85,7 +88,7 @@ function reviewRedemption(config,id,status,notes='') {
   if(!['approved','rejected','fulfilled'].includes(status))throw new Error('Invalid redemption status.');
   if(r.status==='approved'||r.status==='fulfilled')throw new Error('This redemption has already been approved.');
   if(status==='approved'||status==='fulfilled'){
-    const p=state.partners.find(x=>x.guildId===r.partnerGuildId);
+    const p=state.partners.find(x=>x.guildId===r.partnerGuildId)||((String(r.partnerGuildId).startsWith('manual:'))?{guildId:r.partnerGuildId}:null);
     if(!p||balance(state,p).availableCents<r.cents)throw new Error('Insufficient referral balance to approve this redemption.');
     state.ledger.push({entryId:'redeem_'+r.redemptionId,partnerGuildId:r.partnerGuildId,partnerUserId:r.userId,type:'redeemed',cents:r.cents,redemptionId:r.redemptionId,createdAt:new Date().toISOString()});
   }
