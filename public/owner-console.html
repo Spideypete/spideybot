@@ -75,7 +75,7 @@ window.addEventListener('unhandledrejection',function(event){
  </div>
  <section class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Referral partner applications</h2><p>Review unique referral names and approve or reject partner servers.</p></div><button class="btn" type="button" id="refreshReferralsBtn">↻ Refresh</button></div><div class="panel-body"><div id="referralPartnerList" class="activity"><div class="empty">Loading referral partners…</div></div></div></section>
  <section class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Referral attribution & earnings</h2><p>Each referred server earns its partner $0.10 once.</p></div></div><div class="panel-body"><div id="referralAttributionList" class="activity"><div class="empty">No referrals yet.</div></div></div></section>
- <section class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Manually add referral funds</h2><p>Credit any Discord server directly. The server does not need a referral application or accepted referral code.</p></div></div><div class="panel-body"><div class="duration-row"><div class="field"><label for="refManualGuildId">Discord server ID</label><input id="refManualGuildId" inputmode="numeric" maxlength="25" placeholder="Discord server ID"></div><div class="field"><label for="refManualAmount">Amount (USD)</label><input id="refManualAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 5.00"></div></div><div class="field" style="margin-top:12px"><label for="refManualReason">Reason</label><input id="refManualReason" maxlength="500" placeholder="e.g. Promotional referral credit"></div><button class="btn primary" type="button" id="refManualCreditBtn" style="margin-top:14px">Add funds to referral account</button><div id="refManualCreditStatus" class="status" role="status"></div></div></section>
+ <section class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Manually add referral funds</h2><p>Credit any Discord server directly. The server does not need a referral application or accepted referral code.</p></div></div><div class="panel-body"><div class="duration-row"><div class="field"><label for="refManualTargetMode">Servers to credit</label><select id="refManualTargetMode"><option value="all">All servers</option><option value="multiple">Select multiple servers</option></select></div><div class="field"><label for="refManualAmount">Amount per server (USD)</label><input id="refManualAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 5.00"></div></div><div class="field" id="refManualServerPickerWrap" style="margin-top:12px" hidden><label for="refManualServerPicker">Choose servers</label><select id="refManualServerPicker" multiple size="7" style="width:100%;min-height:150px"></select><small>Hold Ctrl (Windows) or Command (Mac) to select multiple servers.</small></div><div id="refManualSelectionSummary" class="status" role="status" style="margin-top:10px">All servers currently connected to SpideyBot will be selected.</div><div class="field" style="margin-top:12px"><label for="refManualReason">Reason</label><input id="refManualReason" maxlength="500" placeholder="e.g. Promotional referral credit"></div><button class="btn primary" type="button" id="refManualCreditBtn" style="margin-top:14px">Add funds to referral account</button><div id="refManualCreditStatus" class="status" role="status"></div></div></section>
  <section class="panel"><div class="panel-head"><div><h2>Redemption requests</h2><p>Review requests to exchange referral balances for Marketplace items or Premium / Pro.</p></div></div><div class="panel-body"><div id="referralRedemptionList" class="activity"><div class="empty">No redemption requests yet.</div></div></div></section>
 </section>
 <div id="subscriptionsView">
@@ -352,14 +352,33 @@ window.addEventListener('unhandledrejection',function(event){
    catch(error){setStatus('marketGiftStatus',error.message||'Could not create gift.','error');}
    finally{button.disabled=false;button.textContent='Give for free';}
  }
+ function updateManualReferralTargets(){
+   const mode=$('refManualTargetMode').value,wrap=$('refManualServerPickerWrap'),picker=$('refManualServerPicker'),summary=$('refManualSelectionSummary');
+   wrap.hidden=mode!=='multiple';
+   if(mode==='all'){summary.textContent=servers.length+' server(s) will receive the entered amount each.';return;}
+   const count=[...picker.selectedOptions].length;
+   summary.textContent=count+' server(s) selected. Each will receive the entered amount.';
+ }
+ function populateManualReferralServers(){
+   const picker=$('refManualServerPicker'),selected=new Set([...picker.selectedOptions].map(o=>o.value));
+   picker.innerHTML=servers.map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.name)+' · '+escapeHtml(s.id)+'</option>').join('');
+   [...picker.options].forEach(o=>{o.selected=selected.has(o.value);});
+   updateManualReferralTargets();
+ }
  async function addManualReferralCredit(){
-   const button=$('refManualCreditBtn'),guildId=$('refManualGuildId').value.trim(),amount=$('refManualAmount').value,reason=$('refManualReason').value.trim();
-   if(!guildId||!amount||!reason){setStatus('refManualCreditStatus','Enter the Discord server ID, amount and reason.','error');return;}
+   const button=$('refManualCreditBtn'),mode=$('refManualTargetMode').value,amount=$('refManualAmount').value,reason=$('refManualReason').value.trim();
+   const guildIds=mode==='all'?servers.map(s=>s.id):[...$('refManualServerPicker').selectedOptions].map(o=>o.value);
+   if(!guildIds.length||!amount||!reason){setStatus('refManualCreditStatus','Choose at least one server and enter the amount and reason.','error');return;}
+   const value=Number(amount);
+   if(!Number.isFinite(value)||value<=0){setStatus('refManualCreditStatus','Enter a valid amount per server.','error');return;}
+   const total=(value*guildIds.length).toFixed(2);
+   const label=mode==='all'?'all '+guildIds.length+' servers':guildIds.length+' selected server(s)';
+   if(!window.confirm('Add $'+value.toFixed(2)+' to each of '+guildIds.length+' server(s)? Total credit: $'+total+'.'))return;
    button.disabled=true;button.textContent='Adding funds…';
    try{
-     const result=await api('/api/owner/referrals/credit',{method:'POST',body:JSON.stringify({guildId,amount,reason})});
-     setStatus('refManualCreditStatus','Added $'+(Number(result.credit.cents||0)/100).toFixed(2)+' to Discord server '+guildId+'.','success');
-     $('refManualGuildId').value='';$('refManualAmount').value='';$('refManualReason').value='';
+     const result=await api('/api/owner/referrals/credit',{method:'POST',body:JSON.stringify({guildIds,amount,reason})});
+     setStatus('refManualCreditStatus','Added $'+value.toFixed(2)+' to each of '+result.credits.length+' server(s) ('+label+'). Total credited: $'+total+'.','success');
+     $('refManualAmount').value='';$('refManualReason').value='';
      await loadReferrals();
    }catch(error){setStatus('refManualCreditStatus',error.message||'Could not add referral funds.','error');}
    finally{button.disabled=false;button.textContent='Add funds to referral account';}
@@ -399,7 +418,7 @@ window.addEventListener('unhandledrejection',function(event){
      $('freeServers').textContent=Number(data.freeCount||0).toLocaleString();
      $('premiumServers').textContent=Number(data.premiumCount||0).toLocaleString();
      $('proServers').textContent=Number(data.proCount||0).toLocaleString();
-     renderPicker();renderServers();renderPurchases();
+     renderPicker();renderServers();renderPurchases();populateManualReferralServers();
      if(activeOwnerTab==='marketplace')loadMarketplaceGiftOptions();
      if(selectedId&&servers.some(s=>s.id===selectedId)) selectServer(selectedId);
      setStatus('pageStatus','Live data updated '+new Date(data.generatedAt||Date.now()).toLocaleTimeString(),'success');
@@ -425,6 +444,8 @@ window.addEventListener('unhandledrejection',function(event){
  $('refreshDestinationsBtn').addEventListener('click',loadCommunityDestinations);
  $('refreshMarketplaceOrders')?.addEventListener('click',loadMarketplaceOrders);
  $('refreshReferralsBtn')?.addEventListener('click',loadReferrals);
+ $('refManualTargetMode')?.addEventListener('change',updateManualReferralTargets);
+ $('refManualServerPicker')?.addEventListener('change',updateManualReferralTargets);
  $('refManualCreditBtn')?.addEventListener('click',addManualReferralCredit);
  $('marketGiftSubmit')?.addEventListener('click',giveMarketplaceGift);
  $('sendCommunityUpdateBtn').addEventListener('click',sendCommunityUpdate);
