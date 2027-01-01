@@ -14,6 +14,8 @@ async function handleMessageCreate(message) {
   if (!service) return;
   if (message.author.bot) return;
   if (!message.guild) return;
+  // Prefix commands require message text; custom commands are registered as slash commands.
+  if (!message.content) return;
 
   const guildConfig = getGuildConfig(message.guild.id);
   const prefix = guildConfig.prefix || '/';

@@ -53,7 +53,9 @@ async function awardMilestones(message,stats,config){
 }
 async function trackMessage(message,config={}) {
  if(!message.guild||message.author.bot||config.enabled===false)return;
- const stats=db.transaction(()=>{upsert.run({user_id:message.author.id,guild_id:message.guild.id,emoji_count:countEmoji(message.content)});return getStats(message.guild.id,message.author.id);})();
+ // Message milestones remain available without Message Content. Preserve emoji totals
+// unchanged because they cannot be calculated without the privileged intent.
+ const stats=db.transaction(()=>{upsert.run({user_id:message.author.id,guild_id:message.guild.id,emoji_count:0});return getStats(message.guild.id,message.author.id);})();
  await awardMilestones(message,stats,config);
 }
 module.exports={trackMessage,getStats,countEmoji,db};
